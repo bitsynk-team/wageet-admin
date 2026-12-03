@@ -132,6 +132,7 @@ export function titleForPath(pathname: string) {
   if (pathname.startsWith("/employees/")) return "Back";
   if (pathname.startsWith("/earnings/records/")) return "Back";
   if (pathname.startsWith("/earnings/sources/")) return "Back";
+  if (pathname.startsWith("/earnings/cycles/")) return "Back";
   if (pathname.startsWith("/transactions/") && pathname !== "/transactions/reconciliation") return "Back";
   if (pathname.startsWith("/support/")) return "Back";
   if (pathname.startsWith("/communications/templates/")) return "Back";
@@ -146,6 +147,7 @@ export function backHref(pathname: string) {
   if (pathname.startsWith("/employees/")) return "/employees";
   if (pathname.startsWith("/earnings/records/")) return "/earnings/records";
   if (pathname.startsWith("/earnings/sources/")) return "/earnings/sources";
+  if (pathname.startsWith("/earnings/cycles/")) return "/earnings/cycles";
   if (pathname.startsWith("/transactions/") && !pathname.endsWith("reconciliation")) return "/transactions";
   if (pathname.startsWith("/support/")) return "/support";
   if (pathname.startsWith("/communications/templates/")) return "/communications/templates";
