@@ -145,10 +145,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <span className="flex flex-col gap-1"><span className="block h-0.5 w-4 bg-ink" /><span className="block h-0.5 w-4 bg-ink" /><span className="block h-0.5 w-4 bg-ink" /></span>
               </button>
               {header === "Back" ? (
-                <Link href={backHref(pathname)} className="inline-flex h-10 items-center rounded-full border border-border px-4 text-[14px] font-medium">Back</Link>
+                <Link href={backHref(pathname)} className="inline-flex h-10 items-center rounded-full border border-border px-4 text-[14px] font-medium">{pathname.startsWith("/employees/") ? "Back to employees" : "Back"}</Link>
               ) : (
                 <p className="truncate text-[14px] font-medium">{header}</p>
               )}
+              {pathname.startsWith("/employees/") ? <p className="truncate text-[14px] font-medium">Employees</p> : null}
             </div>
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => setStatusOpen(true)} className="inline-flex h-8 max-w-[214px] items-center gap-2 rounded-full border border-border px-3 text-[12px]">
