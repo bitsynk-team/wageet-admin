@@ -133,7 +133,10 @@ export function titleForPath(pathname: string) {
   if (pathname.startsWith("/earnings/records/")) return "Back";
   if (pathname.startsWith("/earnings/sources/")) return "Back";
   if (pathname.startsWith("/earnings/cycles/")) return "Back";
+  if (pathname.startsWith("/funding/balances/") || pathname.startsWith("/funding/accounts/")) return "Back";
+  if (pathname === "/transactions/reconciliation") return "Reconciliation";
   if (pathname.startsWith("/transactions/") && pathname !== "/transactions/reconciliation") return "Back";
+  if (pathname === "/transactions") return "All transactions";
   if (pathname.startsWith("/support/")) return "Back";
   if (pathname.startsWith("/communications/templates/")) return "Back";
   if (pathname.startsWith("/team/staff/")) return "Back";
@@ -148,6 +151,9 @@ export function backHref(pathname: string) {
   if (pathname.startsWith("/earnings/records/")) return "/earnings/records";
   if (pathname.startsWith("/earnings/sources/")) return "/earnings/sources";
   if (pathname.startsWith("/earnings/cycles/")) return "/earnings/cycles";
+  if (pathname.includes("/credits/")) return `/funding/balances/${pathname.split("/")[3]}`;
+  if (pathname.startsWith("/funding/balances/")) return "/funding/balances";
+  if (pathname.startsWith("/funding/accounts/")) return "/funding/accounts";
   if (pathname.startsWith("/transactions/") && !pathname.endsWith("reconciliation")) return "/transactions";
   if (pathname.startsWith("/support/")) return "/support";
   if (pathname.startsWith("/communications/templates/")) return "/communications/templates";
