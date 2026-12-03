@@ -92,35 +92,26 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-function ServicePanel({ onClose }: { onClose: () => void }) {
-  const services = [
-    ["Withdrawals", "Operational", "Last checked 10:42 WAT"],
-    ["Payout partner", "Operational", "99.4% success in 24 hours"],
-    ["Payroll connections", "Degraded", "Cedar Logistics is overdue"],
-    ["Funding matching", "Operational", "1 unmatched transfer"],
-    ["Notifications", "Operational", "Templates sending"],
-  ];
+function ServiceStatusModal({ onClose }: { onClose: () => void }) {
+  const services = ["Payout delivery", "Bank verification", "Payroll sync", "Salary accrual", "Email & OTP"];
   return (
-    <div className="absolute right-0 top-12 z-40 w-[min(100vw-2rem,360px)] rounded-2xl border border-border bg-white p-4 shadow-lg">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[16px] font-semibold">Service status</p>
-          <p className="mt-1 text-[13px] text-secondary">Money movement is available. One payroll connection needs attention.</p>
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/30 p-3 sm:items-center" role="presentation" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby="service-status-title" className="w-full max-w-[440px] rounded-[18px] bg-white p-5 shadow-lg" onMouseDown={(event) => event.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3">
+          <h2 id="service-status-title" className="text-[20px] font-semibold leading-7">Service status</h2>
+          <button type="button" onClick={onClose} className="inline-flex h-8 items-center rounded-full border border-border px-3 text-[13px] font-medium">Close</button>
         </div>
-        <button type="button" onClick={onClose} className="text-[12px] text-secondary">Close</button>
+        <p className="mt-1 text-[13px] text-secondary">Availability across Wageet.</p>
+        <ul className="mt-3">
+          {services.map((name) => (
+            <li key={name} className="flex items-center justify-between border-b border-divider py-3 text-[13px]">
+              <span>{name}</span>
+              <span className="inline-flex h-[23px] items-center rounded-xl bg-success-bg px-2 text-[11px] font-medium text-success">Operational</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-[12px] text-secondary">Last checked 10:42 WAT</p>
       </div>
-      <ul className="mt-3 divide-y divide-divider">
-        {services.map(([name, state, detail]) => (
-          <li key={name} className="flex items-center justify-between gap-3 py-2.5">
-            <span>
-              <span className="block text-[13px] font-medium">{name}</span>
-              <span className="block text-[12px] text-muted">{detail}</span>
-            </span>
-            <span className={`text-[12px] font-medium ${state === "Operational" ? "text-success" : "text-warning"}`}>{state}</span>
-          </li>
-        ))}
-      </ul>
-      <Link href="/earnings/sources" onClick={onClose} className="mt-2 inline-flex text-[13px] font-medium text-active">Inspect payroll connections</Link>
     </div>
   );
 }
@@ -159,17 +150,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <p className="truncate text-[14px] font-medium">{header}</p>
               )}
             </div>
-            <div className="relative flex items-center gap-2">
-              <button type="button" onClick={() => setStatusOpen((open) => !open)} className="hidden h-8 items-center gap-2 rounded-full border border-border px-3 text-[12px] sm:inline-flex">
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => setStatusOpen(true)} className="inline-flex h-8 max-w-[214px] items-center gap-2 rounded-full border border-border px-3 text-[12px]">
                 <Image src="/icons/imgServiceIndicator.svg" alt="" width={6} height={6} unoptimized />
-                Services operational
+                <span className="hidden truncate sm:inline">Services operational</span>
                 <Image src="/icons/imgOverviewChevronRight.svg" alt="" width={16} height={16} unoptimized />
               </button>
-              <button type="button" aria-label="Service status" onClick={() => setStatusOpen((open) => !open)} className="inline-flex size-8 items-center justify-center rounded-full border border-border sm:hidden">
-                <Image src="/icons/imgServiceIndicator.svg" alt="" width={6} height={6} unoptimized />
-              </button>
               <span className="inline-flex h-[23px] items-center rounded-xl bg-subtle px-2 text-[11px] font-medium text-secondary">Internal</span>
-              {statusOpen ? <ServicePanel onClose={() => setStatusOpen(false)} /> : null}
+              {statusOpen ? <ServiceStatusModal onClose={() => setStatusOpen(false)} /> : null}
             </div>
           </header>
           <div className="flex-1 px-3 py-4 sm:px-4">{children}</div>
