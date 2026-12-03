@@ -29,18 +29,18 @@ const BREAKDOWN = [
 ];
 
 const QUEUES = [
-  { icon: "/icons/imgIconsPackTransactions.svg", tone: "bg-error-bg", title: "Payouts delayed", detail: "4 withdrawals · 2 organisations", age: "24 min", href: "/reconciliation" },
-  { icon: "/icons/imgIcon2.svg", tone: "bg-warning-bg", title: "Funding not matched", detail: "1 transfer · ₦500,000", age: "16 min", href: "/funding/transactions" },
-  { icon: "/icons/imgIcon3.svg", tone: "bg-warning-bg", title: "Payroll connection issues", detail: "2 organisations · Earnings updates affected", age: "2 hours", href: "/earnings/sources" },
+  { icon: "/icons/imgIconsPackTransactions.svg", tone: "bg-error-bg", title: "Payouts delayed", detail: "4 withdrawals · 2 organisations", age: "24 min", href: "/transactions/reconciliation" },
+  { icon: "/icons/imgIcon2.svg", tone: "bg-warning-bg", title: "Funding not matched", detail: "1 transfer · ₦500,000", age: "16 min", href: "/funding/accounts?tab=unmatched" },
+  { icon: "/icons/imgIcon3.svg", tone: "bg-warning-bg", title: "Payroll connection issues", detail: "2 organisations · Earnings updates affected", age: "2 hours", href: "/earnings/sources?tab=attention" },
   { icon: "/icons/imgIcon4.svg", tone: "bg-warning-bg", title: "Bank details need attention", detail: "9 employees · Employer action needed", age: "Today", href: "/employees?attention=bank" },
-  { icon: "/icons/imgIcon2.svg", tone: "bg-info-bg", title: "Low organisation balance", detail: "8 organisations · Funding may limit access", age: "Current", href: "/funding/balances" },
+  { icon: "/icons/imgIcon2.svg", tone: "bg-info-bg", title: "Low organisation balance", detail: "8 organisations · Funding may limit access", age: "Current", href: "/funding/balances?tab=low" },
 ];
 
 const WATCH = [
   { id: "WG-ORG-001", name: "Acme Foods Ltd", balance: "₦12,400,000", earnings: "Up to date", attention: "2 issues", badge: "warning" as const, accent: "bg-warning" },
   { id: "WG-ORG-002", name: "Cedar Logistics", balance: "₦8,250,000", earnings: "Updates stopped", attention: "Sync issue", badge: "error" as const, accent: "bg-error" },
   { id: "WG-ORG-003", name: "Havilah Retail", balance: "₦85,000", earnings: "Up to date", attention: "Low balance", badge: "warning" as const, accent: "bg-warning" },
-  { id: "WG-ORG-004", name: "Northstar Services", balance: "₦6,800,000", earnings: "Up to date", attention: "Bank checks", badge: "warning" as const, accent: "bg-info" },
+  { id: "WG-ORG-004", name: "Northstar Services", balance: "₦6,800,000", earnings: "Up to date", attention: "Bank checks", badge: "warning" as const, accent: "bg-warning" },
 ];
 
 function Mark({ src, className = "" }: { src: string; className?: string }) {
@@ -269,17 +269,20 @@ export function DashboardPage() {
         <article className="rounded-[18px] border border-border p-4">
           <h2 className="text-[20px] font-semibold leading-[26px]">Organisations to watch</h2>
           <div className="mt-3 overflow-x-auto">
-            <div className="min-w-[620px]">
-              <div className="grid h-[29px] grid-cols-[220px_140px_144px_1fr] items-center rounded-md bg-subtle px-8 text-[11px] text-secondary">
-                <span>Organisation</span><span>Available balance</span><span>Earnings</span><span>Attention</span>
+            <div className="min-w-[640px]">
+              <div className="flex h-[29px] items-center gap-3 rounded-md bg-subtle px-2 text-[11px] leading-[14px] text-secondary">
+                <span className="w-[220px]">Organisation</span>
+                <span className="w-[140px]">Available balance</span>
+                <span className="w-[144px]">Earnings</span>
+                <span>Attention</span>
               </div>
               {WATCH.map((row) => (
-                <Link key={row.id} href={`/organisations/${row.id}`} className="relative grid h-11 grid-cols-[220px_140px_144px_1fr] items-center px-8 text-[12px]">
-                  <span className={`absolute left-2 h-6 w-[3px] rounded-[1.5px] ${row.accent}`} />
-                  <span className="text-[13px] font-medium underline decoration-border underline-offset-2">{row.name}</span>
-                  <span>{row.balance}</span>
-                  <span className="text-secondary">{row.earnings}</span>
-                  <span><span className={`inline-flex h-[23px] items-center rounded-xl px-2 text-[11px] font-medium ${row.badge === "error" ? "bg-error-bg text-error" : "bg-warning-bg text-warning"}`}>{row.attention}</span></span>
+                <Link key={row.id} href={`/organisations/${row.id}`} className="relative flex h-11 items-center gap-3 border-b border-border px-2 text-[12px] leading-4">
+                  <span className={`absolute left-0 top-[10px] h-6 w-[3px] rounded-[1.5px] ${row.accent}`} />
+                  <span className="w-[220px] text-[13px] font-medium leading-[18px] underline">{row.name}</span>
+                  <span className="w-[140px] text-ink">{row.balance}</span>
+                  <span className="w-[144px] text-secondary">{row.earnings}</span>
+                  <span className={`inline-flex h-[23px] items-center rounded-xl px-2 text-[11px] font-medium leading-[14px] ${row.badge === "error" ? "bg-error-bg text-error" : "bg-warning-bg text-warning"}`}>{row.attention}</span>
                 </Link>
               ))}
             </div>

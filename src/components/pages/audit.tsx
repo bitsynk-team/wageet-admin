@@ -38,7 +38,20 @@ type Event = {
   changes: Change[];
 };
 
-const RANGES = ["Last 7 days · 24–30 Nov", "Today · 30 Nov", "1–23 Nov"] as const;
+type Preset = "today" | "7" | "30" | "month" | "custom";
+type Day = { year: number; month: number; day: number };
+type RangeValue = { preset: Preset; from: Day; to: Day };
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+const LAST_SEVEN: RangeValue = { preset: "7", from: { year: 2026, month: 10, day: 24 }, to: { year: 2026, month: 10, day: 30 } };
+const PRESETS: { id: Preset; label: string; from: Day; to: Day }[] = [
+  { id: "today", label: "Today", from: { year: 2026, month: 10, day: 30 }, to: { year: 2026, month: 10, day: 30 } },
+  { id: "7", label: "Last 7 days", from: LAST_SEVEN.from, to: LAST_SEVEN.to },
+  { id: "30", label: "Last 30 days", from: { year: 2026, month: 10, day: 1 }, to: { year: 2026, month: 10, day: 30 } },
+  { id: "month", label: "This month", from: { year: 2026, month: 10, day: 1 }, to: { year: 2026, month: 10, day: 30 } },
+  { id: "custom", label: "Custom range", from: LAST_SEVEN.from, to: LAST_SEVEN.to },
+];
 
 const EVENTS: Event[] = [
   event("AUD-20261130-0455", "30 Nov", "17:55", "Shai Hulud", "SH", "Staff · Super admin", "staff", "Sent password reset link", "Sign-in & access", "WG-ORG-001", "Acme Foods Ltd · Ngozi Eze", "Sensitive", "Recorded", "Acme Foods Ltd", { href: "/organisations/WG-ORG-001", profile: "/team/staff/ST-01", reason: "The employer admin asked for a new link.", ip: "102.89.34.•••", device: "Chrome on macOS", location: "Lagos, Nigeria", changes: [{ label: "Reset link", from: "None", to: "Issued", tone: "ok" }] }),
@@ -83,10 +96,56 @@ function useMemory() {
   return memory.events;
 }
 
-function inRange(item: Event, range: string) {
-  if (range.startsWith("Today")) return item.day === "30 Nov";
-  if (range.startsWith("1–23")) return false;
-  return true;
+function dayKey(date: Day) {
+  return date.year * 10000 + date.month * 100 + date.day;
+}
+
+function eventDay(item: Event): Day | null {
+  const match = /^(\d{1,2}) ([A-Za-z]{3})/.exec(item.day);
+  if (!match) return null;
+  const month = MONTHS.indexOf(match[2]);
+  return month < 0 ? null : { year: 2026, month, day: Number(match[1]) };
+}
+
+function inRange(item: Event, range: RangeValue) {
+  const stamp = eventDay(item);
+  if (!stamp) return false;
+  const value = dayKey(stamp);
+  const start = Math.min(dayKey(range.from), dayKey(range.to));
+  const end = Math.max(dayKey(range.from), dayKey(range.to));
+  return value >= start && value <= end;
+}
+
+function rangeSpan(from: Day, to: Day) {
+  const start = dayKey(from) <= dayKey(to) ? from : to;
+  const end = dayKey(from) <= dayKey(to) ? to : from;
+  if (start.day === end.day && start.month === end.month) return `${start.day} ${MONTHS[start.month]}`;
+  if (start.month === end.month) return `${start.day}–${end.day} ${MONTHS[start.month]}`;
+  return `${start.day} ${MONTHS[start.month]}–${end.day} ${MONTHS[end.month]}`;
+}
+
+function rangeLabel(range: RangeValue) {
+  const span = rangeSpan(range.from, range.to);
+  if (range.preset === "today") return `Today · ${span}`;
+  if (range.preset === "7") return `Last 7 days · ${span}`;
+  if (range.preset === "30") return `Last 30 days · ${span}`;
+  if (range.preset === "month") return `This month · ${span}`;
+  return span;
+}
+
+function longDate(date: Day) {
+  return `${date.day} ${MONTHS[date.month]} ${date.year}`;
+}
+
+function novemberWeeks() {
+  const first = new Date(2026, 10, 1);
+  const offset = (first.getDay() + 6) % 7;
+  const start = new Date(2026, 10, 1 - offset);
+  return Array.from({ length: 6 }, (_, week) => Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + week * 7 + index);
+    return { year: date.getFullYear(), month: date.getMonth(), day: date.getDate(), outside: date.getMonth() !== 10 };
+  }));
 }
 
 export function AuditPage() {
@@ -97,7 +156,7 @@ export function AuditPage() {
   const [action, setAction] = useState("All actions");
   const [organisation, setOrganisation] = useState("All organisations");
   const [outcome, setOutcome] = useState("All outcomes");
-  const [range, setRange] = useState<string>(RANGES[0]);
+  const [range, setRange] = useState<RangeValue>(LAST_SEVEN);
   const [page, setPage] = useState(1);
   const [exportOpen, setExportOpen] = useState(false);
   useEffect(() => {
@@ -126,7 +185,7 @@ export function AuditPage() {
   const paged = paginate(filtered, page, 8);
   const actions = ["All actions", ...Array.from(new Set(events.map((item) => item.category)))];
   const organisations = ["All organisations", ...Array.from(new Set(events.map((item) => item.organisation)))];
-  const empty = emptyCopy(filtered.length, query, action, tab, range);
+  const empty = emptyCopy(filtered.length, query, action, tab, range, events);
 
   function exportRows() {
     return [["Recorded at (WAT)", "Performed by", "Role", "Action", "Category", "Resource", "Sensitivity", "Outcome"], ...filtered.map((item) => [`${item.day} ${item.time}`, item.actor, item.actorRole, item.action, item.category, item.resource, item.sensitivity, item.outcome])];
@@ -165,7 +224,7 @@ export function AuditPage() {
           <FilterMenu label={action} options={actions} onChange={(value) => { setAction(value); setPage(1); }} />
           <FilterMenu label={organisation} options={organisations} onChange={(value) => { setOrganisation(value); setPage(1); }} />
           <FilterMenu label={outcome} options={["All outcomes", "Recorded", "Denied", "Failed"]} onChange={(value) => { setOutcome(value); setPage(1); }} />
-          <FilterMenu label={range} options={[...RANGES]} onChange={(value) => { setRange(value); setPage(1); }} />
+          <RangePicker value={range} onApply={(value) => { setRange(value); setPage(1); }} />
         </div>
         {filtered.length === 0 ? <div className="px-3 pb-6"><EmptyState title={empty.title} body={empty.body} /></div> : (
           <div className="overflow-x-auto">
@@ -204,7 +263,7 @@ export function AuditPage() {
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-divider px-4 py-3 text-[12px] text-muted">
-          <p>Showing {filtered.length === 0 ? "0" : `${(paged.page - 1) * 8 + 1}–${Math.min(paged.page * 8, filtered.length)}`} of {filtered.length} events · {range}</p>
+          <p>Showing {filtered.length === 0 ? "0" : `${(paged.page - 1) * 8 + 1}–${Math.min(paged.page * 8, filtered.length)}`} of {filtered.length} events · {rangeLabel(range)}</p>
           <div className="flex items-center gap-2">
             <button type="button" disabled={paged.page <= 1} onClick={() => setPage(paged.page - 1)} className="inline-flex h-9 items-center rounded-full border border-border px-3 disabled:opacity-40">Previous</button>
             <span>Page {paged.page}</span>
@@ -216,9 +275,16 @@ export function AuditPage() {
   );
 }
 
-function emptyCopy(count: number, query: string, action: string, tab: Tab, range: string) {
+function emptyCopy(count: number, query: string, action: string, tab: Tab, range: RangeValue, events: Event[]) {
   if (count > 0) return { title: "", body: "" };
-  if (range.startsWith("1–23")) return { title: "No activity in this range", body: "Nothing was recorded between 1 and 23 Nov." };
+  if (!events.some((item) => inRange(item, range))) {
+    const start = dayKey(range.from) <= dayKey(range.to) ? range.from : range.to;
+    const end = dayKey(range.from) <= dayKey(range.to) ? range.to : range.from;
+    const body = start.month === end.month
+      ? `Nothing was recorded between ${start.day} and ${end.day} ${MONTHS[start.month]}.`
+      : `Nothing was recorded between ${start.day} ${MONTHS[start.month]} and ${end.day} ${MONTHS[end.month]}.`;
+    return { title: "No activity in this range", body };
+  }
   if (tab === "sensitive" && !query && action === "All actions") return { title: "No sensitive events in this range", body: "Sensitive and critical actions show up here." };
   return { title: "No matching events", body: "Try a different person, record, or filter." };
 }
@@ -320,6 +386,118 @@ function changeTone(tone: Change["tone"]) {
   if (tone === "warning") return "bg-warning-bg text-warning";
   if (tone === "danger") return "bg-error-bg text-error";
   return "bg-subtle text-ink";
+}
+
+function RangePicker({ value, onApply }: { value: RangeValue; onApply: (value: RangeValue) => void }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const [awaitingEnd, setAwaitingEnd] = useState(false);
+  const [place, setPlace] = useState({ top: 0, left: 16, width: 560 });
+  const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const weeks = novemberWeeks();
+  useEffect(() => {
+    const close = (input: MouseEvent) => { if (!ref.current?.contains(input.target as Node)) setOpen(false); };
+    const onKey = (input: KeyboardEvent) => { if (input.key === "Escape") setOpen(false); };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  function choose(id: Preset) {
+    setAwaitingEnd(false);
+    if (id === "custom") {
+      setDraft((current) => ({ ...current, preset: "custom" }));
+      return;
+    }
+    const preset = PRESETS.find((item) => item.id === id);
+    if (preset) setDraft({ preset: id, from: preset.from, to: preset.to });
+  }
+
+  function pick(date: Day) {
+    if (!awaitingEnd) {
+      setAwaitingEnd(true);
+      setDraft({ preset: "custom", from: date, to: date });
+      return;
+    }
+    setAwaitingEnd(false);
+    setDraft((current) => dayKey(date) < dayKey(current.from)
+      ? { preset: "custom", from: date, to: current.from }
+      : { preset: "custom", from: current.from, to: date });
+  }
+
+  const start = Math.min(dayKey(draft.from), dayKey(draft.to));
+  const end = Math.max(dayKey(draft.from), dayKey(draft.to));
+
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => {
+        const rect = ref.current?.getBoundingClientRect();
+        if (rect) {
+          const width = Math.min(560, window.innerWidth - 32);
+          const left = Math.max(16, Math.min(rect.right - width, window.innerWidth - width - 16));
+          setPlace({ top: rect.bottom + 8, left, width });
+        }
+        setDraft(value);
+        setAwaitingEnd(false);
+        setOpen((current) => !current);
+      }} className="inline-flex h-10 w-[230px] max-w-full items-center gap-2.5 rounded-lg border border-border bg-white px-3 text-[13px] leading-[18px]">
+        <Image src="/icons/imgInternalIconCalendar.svg" alt="" width={18} height={18} unoptimized />
+        <span className="min-w-0 flex-1 truncate text-left">{rangeLabel(value)}</span>
+        <Image src="/icons/imgIconsPackDown.svg" alt="" width={20} height={20} unoptimized />
+      </button>
+      {open ? (
+        <div id={id} role="dialog" aria-label="Date range" style={{ top: place.top, left: place.left, width: place.width, maxHeight: `calc(100vh - ${place.top + 16}px)` }} className="fixed z-30 flex flex-col overflow-auto rounded-2xl border border-border bg-white shadow-[0_12px_32px_rgba(0,0,0,0.12)] sm:flex-row sm:overflow-hidden">
+          <div className="flex gap-0.5 overflow-x-auto bg-subtle p-3 sm:w-[170px] sm:flex-col sm:overflow-visible">
+            {PRESETS.map((preset) => (
+              <button key={preset.id} type="button" onClick={() => choose(preset.id)} className={`flex h-[38px] shrink-0 items-center rounded-lg px-3 text-left text-[13px] leading-[18px] sm:w-full ${draft.preset === preset.id ? "bg-white font-medium text-ink" : "text-ink"}`}>
+                {preset.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
+            <div className="flex gap-2">
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg border border-border px-3 py-2">
+                <span className="text-[12px] leading-4 text-secondary">From</span>
+                <span className="text-[13px] font-medium leading-[18px]">{longDate(draft.from)}</span>
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg border border-border px-3 py-2">
+                <span className="text-[12px] leading-4 text-secondary">To</span>
+                <span className="text-[13px] font-medium leading-[18px]">{longDate(draft.to)}</span>
+              </div>
+            </div>
+            <p className="text-center text-[13px] font-medium leading-[18px]">November 2026</p>
+            <div className="flex flex-col gap-0.5">
+              <div className="flex justify-between">
+                {WEEKDAYS.map((label) => <span key={label} className="flex h-6 w-10 items-center justify-center text-[12px] leading-4 text-secondary">{label}</span>)}
+              </div>
+              {weeks.map((week) => (
+                <div key={week[0].year * 1000 + week[0].month * 50 + week[0].day} className="flex justify-between">
+                  {week.map((date) => {
+                    const key = dayKey(date);
+                    const edge = key === start || key === end;
+                    const inside = key > start && key < end;
+                    return (
+                      <button key={key} type="button" onClick={() => pick(date)} aria-pressed={edge || inside} aria-label={longDate(date)} className={`flex h-9 w-10 items-center justify-center rounded-lg text-[13px] leading-[18px] ${edge ? "bg-ink font-medium text-white" : inside ? "bg-selected text-ink" : date.outside ? "text-muted" : "text-ink"}`}>
+                        {date.day}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setOpen(false)} className="inline-flex h-10 items-center rounded-full border border-border bg-inset px-4 text-[14px] font-medium">Cancel</button>
+              <button type="button" onClick={() => { onApply(draft); setOpen(false); }} className="inline-flex h-10 items-center rounded-full bg-brand px-4 text-[14px] font-medium text-white">Apply range</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function FilterMenu({ label, options, onChange }: { label: string; options: string[]; onChange: (value: string) => void }) {

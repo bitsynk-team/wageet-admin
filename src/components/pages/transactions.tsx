@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { downloadCsv, naira, paginate } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { useAdmin } from "@/lib/store";
@@ -492,7 +492,7 @@ export function ReconciliationPage() {
   const toast = useToast();
   const [tab, setTab] = useState("open");
   const [kind, setKind] = useState("All issue types");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(useSearchParams().get("q") ?? "");
   const [exportOpen, setExportOpen] = useState(false);
   const resolvedIds = new Set(store.recon.filter((item) => item.status === "Resolved").map((item) => item.id));
   const open = OPEN_ISSUES.filter((item) => !resolvedIds.has(item.id));
