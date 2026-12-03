@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
-import { isEmail, naira } from "@/lib/format";
+import { isEmail } from "@/lib/format";
 import { can, ROLE_LABEL } from "@/lib/permissions";
 import { useAdmin } from "@/lib/store";
 import type { Announcement, RoleId } from "@/lib/types";
@@ -11,114 +11,8 @@ import { Badge, Button, DataTable, EmptyState, Field, inputClass, Modal, PageInt
 
 const MODULES = ["Dashboard", "Organisations", "Employees", "Earnings", "Funding", "Transactions", "Support", "Policies", "Integrations", "Communications", "Team", "Audit", "Settings"];
 
-export function PoliciesPage() {
-  const store = useAdmin();
-  const toast = useToast();
-  const [editing, setEditing] = useState<string | null>(null);
-  const [access, setAccess] = useState(40);
-  const [perTx, setPerTx] = useState(20000);
-  const rule = store.rules.find((item) => item.orgId === editing);
-  return (
-    <div className="space-y-4">
-      <PageIntro title="Organisation rules" intro="Access percentage and withdrawal limits each employer has set, inside the platform cap." />
-      <Panel className="p-0">
-        <DataTable columns={["Organisation", "Access percentage", "Per transaction", "Per day", "Per payroll cycle", "Status", ""]}>
-          {store.rules.map((item) => {
-            const org = store.organisations.find((entry) => entry.id === item.orgId);
-            return (
-              <tr key={item.orgId} className="border-b border-divider text-[13px]">
-                <td className="px-3 py-3 font-medium">{org?.name}<span className="block text-[12px] font-normal text-muted">{item.orgId}</span></td>
-                <td className="px-3 py-3">{item.access}%</td>
-                <td className="px-3 py-3">{naira(item.perTransaction)}</td>
-                <td className="px-3 py-3">{naira(item.perDay)}</td>
-                <td className="px-3 py-3">{naira(item.perCycle)}</td>
-                <td className="px-3 py-3"><Badge tone={item.status === "At cap" ? "warning" : "ok"}>{item.status}</Badge></td>
-                <td className="px-3 py-3">{can(store.session!.role, "policy.edit") ? <button type="button" className="font-medium text-active" onClick={() => { setEditing(item.orgId); setAccess(item.access); setPerTx(item.perTransaction); }}>Edit</button> : null}</td>
-              </tr>
-            );
-          })}
-        </DataTable>
-      </Panel>
-      {editing && rule ? (
-        <Modal title="Edit organisation limits" description={`Cap is ${store.settings.accessCap}%. Values above the cap are refused.`} onClose={() => setEditing(null)}>
-          <div className="space-y-3">
-            <Field label="Access percentage" error={access > store.settings.accessCap ? `Cannot exceed the ${store.settings.accessCap}% cap.` : undefined}><input className={inputClass} type="number" value={access} onChange={(event) => setAccess(Number(event.target.value))} /></Field>
-            <Field label="Per transaction"><input className={inputClass} type="number" value={perTx} onChange={(event) => setPerTx(Number(event.target.value))} /></Field>
-            <div className="flex justify-end gap-2"><Button kind="quiet" onClick={() => setEditing(null)}>Cancel</Button><Button kind="primary" onClick={() => { if (access > store.settings.accessCap || access < 1) return; const result = store.updateRule(editing, { access, perTransaction: perTx }); toast({ title: result.ok ? "Limits saved in preview" : "Not saved", body: result.message, tone: result.ok ? "ok" : "error" }); if (result.ok) setEditing(null); }}>Save</Button></div>
-          </div>
-        </Modal>
-      ) : null}
-    </div>
-  );
-}
-
-export function PlatformRulesPage() {
-  const store = useAdmin();
-  const toast = useToast();
-  const [cap, setCap] = useState(String(store.settings.accessCap));
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="space-y-4">
-      <PageIntro title="Platform rules" intro="Rules Wageet applies to every organisation." actions={can(store.session!.role, "rules.edit") ? <Button kind="primary" onClick={() => setOpen(true)}>Edit access cap</Button> : null} />
-      <div className="grid gap-3 lg:grid-cols-3">
-        <Panel><p className="text-[13px] text-secondary">Access cap</p><p className="text-[40px] font-semibold">{store.settings.accessCap}%</p><p className="text-[13px] text-secondary">The most any employer can set.</p></Panel>
-        <Panel><p className="text-[13px] text-secondary">Applies to</p><p className="text-[28px] font-semibold">{store.organisations.filter((org) => org.status !== "archived").length} organisations</p></Panel>
-        <Panel><p className="text-[13px] text-secondary">Scheduled changes</p><p className="font-medium">Not set up</p></Panel>
-      </div>
-      <Panel>
-        <h2 className="font-semibold">Built-in withdrawal rules</h2>
-        <ul className="mt-3 space-y-2 text-[13px] text-secondary">
-          <li>Confirmed earnings — only employer-confirmed earnings can be withdrawn.</li>
-          <li>Employee eligibility — active employment and a verified identity.</li>
-          <li>Receiving account — a verified employer-provided bank account.</li>
-          <li>Authorisation — the employee authorises each withdrawal.</li>
-          <li>Payroll cut-off — withdrawals pause at {store.settings.cutoff}.</li>
-          <li>Daily limits reset at midnight, Africa/Lagos.</li>
-        </ul>
-      </Panel>
-      {open ? (
-        <Modal title="Update access cap" description="Employers already above the new cap will show as needing review." onClose={() => setOpen(false)}>
-          <Field label="Access cap (%)"><input className={inputClass} value={cap} onChange={(event) => setCap(event.target.value)} /></Field>
-          <div className="mt-3 flex justify-end gap-2"><Button kind="quiet" onClick={() => setOpen(false)}>Cancel</Button><Button kind="primary" onClick={() => { const value = Number(cap); if (!value || value < 1 || value > 100) { toast({ title: "Enter a cap between 1 and 100", tone: "error" }); return; } const result = store.updateCap(value); toast({ title: result.ok ? "Cap saved in preview" : "Not saved", body: result.message, tone: result.ok ? "ok" : "error" }); if (result.ok) setOpen(false); }}>Save cap</Button></div>
-        </Modal>
-      ) : null}
-    </div>
-  );
-}
-
-export function IntegrationsPage() {
-  const store = useAdmin();
-  const toast = useToast();
-  const [method, setMethod] = useState("All methods");
-  const [credential, setCredential] = useState("All credential states");
-  const rows = store.integrations.filter((item) => (method === "All methods" || item.method === method) && (credential === "All credential states" || item.credential === credential));
-  return (
-    <div className="space-y-4">
-      <PageIntro title="Integrations" intro="Payroll connections, credentials and webhook delivery." />
-      <Panel className="p-0">
-        <div className="flex flex-wrap gap-2 p-3">
-          <SelectFilter label="Method" value={method} options={["All methods", "Payroll API", "Spreadsheet upload", "Secure file transfer"]} onChange={setMethod} />
-          <SelectFilter label="Credential" value={credential} options={["All credential states", "Valid", "Expiring", "Needs rotation"]} onChange={setCredential} />
-        </div>
-        {rows.length === 0 ? <EmptyState title="No connections" body="No integrations match these filters." /> : (
-          <DataTable columns={["Organisation", "Method", "Employee group", "Credential", "Webhook", "Last delivery", ""]}>
-            {rows.map((item) => (
-              <tr key={item.id} className="border-b border-divider text-[13px]">
-                <td className="px-3 py-3 font-medium">{store.organisations.find((org) => org.id === item.orgId)?.name}</td>
-                <td className="px-3 py-3">{item.method}{item.paused ? " · Paused" : ""}</td>
-                <td className="px-3 py-3">{item.group}</td>
-                <td className="px-3 py-3"><Badge tone={item.credential === "Valid" ? "ok" : "warning"}>{item.credential}</Badge></td>
-                <td className="px-3 py-3"><Badge tone={item.webhook === "Failing" ? "danger" : "neutral"}>{item.webhook}</Badge></td>
-                <td className="px-3 py-3">{item.lastDelivery}</td>
-                <td className="px-3 py-3">{can(store.session!.role, "integration.pause") ? <Button kind="quiet" className="h-9" onClick={() => { const result = store.toggleIntegration(item.id); toast({ title: result.ok ? "Connection updated in preview" : "Not updated", body: result.message, tone: result.ok ? "ok" : "error" }); }}>{item.paused ? "Resume" : "Pause"}</Button> : null}</td>
-              </tr>
-            ))}
-          </DataTable>
-        )}
-      </Panel>
-    </div>
-  );
-}
+export { PoliciesPage, PlatformRulesPage } from "./policies";
+export { IntegrationsPage, IntegrationDetail } from "./integrations";
 
 export function AnnouncementsPage() {
   const store = useAdmin();
