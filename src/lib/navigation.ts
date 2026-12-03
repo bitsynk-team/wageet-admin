@@ -141,9 +141,11 @@ export function titleForPath(pathname: string) {
   if (pathname === "/policies" || pathname === "/policies/platform") return "Policies & limits";
   if (pathname.startsWith("/policies/")) return "Back";
   if (pathname.startsWith("/integrations/")) return "Back";
-  if (pathname.startsWith("/communications/templates/")) return "Back";
+  if (pathname === "/communications/announcements" || pathname === "/communications/templates") return "Communications";
+  if (pathname.startsWith("/communications/")) return "Back";
   if (pathname.startsWith("/team/staff/")) return "Back";
   if (pathname.startsWith("/audit/")) return "Back";
+  if (pathname.startsWith("/settings/")) return "Back";
   const match = navigation.flatMap((group) => group.items.flatMap((item) => item.children ?? (item.href ? [{ label: item.label, href: item.href, module: item.module }] : []))).find((link) => pathname === link.href || pathname.startsWith(`${link.href}/`));
   return match?.label ?? "Wageet";
 }
@@ -161,8 +163,11 @@ export function backHref(pathname: string) {
   if (pathname.startsWith("/support/")) return "/support";
   if (pathname.startsWith("/policies/") && pathname !== "/policies/platform") return "/policies";
   if (pathname.startsWith("/integrations/")) return "/integrations";
-  if (pathname.startsWith("/communications/templates/")) return "/communications/templates";
+  if (pathname.startsWith("/communications/announcements")) return "/communications/announcements";
+  if (/^\/communications\/templates\/[^/]+\/edit$/.test(pathname)) return pathname.replace(/\/edit$/, "");
+  if (pathname.startsWith("/communications/templates")) return "/communications/templates";
   if (pathname.startsWith("/team/staff/")) return "/team/staff";
   if (pathname.startsWith("/audit/")) return "/audit";
+  if (pathname.startsWith("/settings/")) return "/settings";
   return "/dashboard";
 }
