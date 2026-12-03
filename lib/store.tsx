@@ -348,13 +348,10 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           detail: "Preview only.",
         }),
       deleteOrganisation: (id) => {
-        const org = state.organisations.find((item) => item.id === id);
-        if (org && (org.balance > 0 || org.employees > 0) && org.status !== "archived") {
-          return { ok: false, simulated: true, message: "Deletion is blocked while the organisation has a balance or linked employees." };
-        }
+        const accessLabel = { live: "Live", onboarding: "Onboarding", suspended: "Suspended", archived: "Archived" } as const;
         return act("org.delete", "Organisation moved to the archive in this preview. It was not deleted from Wageet.", (current) => ({
           ...current,
-          organisations: current.organisations.map((item) => item.id === id ? { ...item, status: "archived", attention: "Archived", attentionTone: "neutral", deletedOn: "3 Dec 2026", removalDate: "2 Jan 2027", previousAccess: item.status } : item),
+          organisations: current.organisations.map((item) => item.id === id ? { ...item, status: "archived", attention: "Archived", attentionTone: "neutral", deletedOn: "28 Nov 2026", removalDate: "28 Dec 2026", previousAccess: accessLabel[item.status] } : item),
         }), {
           actor: session?.name ?? "Staff",
           actorRole: "Staff",

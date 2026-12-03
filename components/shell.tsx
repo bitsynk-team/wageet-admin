@@ -48,7 +48,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
                 if (item.children) {
                   return (
                     <div key={item.label}>
-                      <button type="button" onClick={() => setOpenGroups((current) => ({ ...current, [item.label]: !expanded }))} className={`flex h-8 w-full items-center gap-2 rounded-lg px-3 text-[12px] ${active ? "font-medium text-active" : "text-muted"}`}>
+                      <button type="button" onClick={() => setOpenGroups((current) => ({ ...current, [item.label]: !expanded }))} className={`flex h-8 w-full items-center gap-2 rounded-lg px-3 text-[12px] ${active ? "bg-white font-medium text-active shadow-[0_1px_1.5px_rgba(0,0,0,0.05)]" : "text-muted"}`}>
                         <Icon name={item.icon} tone={active ? "active" : "muted"} />
                         <span className="flex-1 text-left">{item.label}</span>
                         <Image src="/icons/imgIconsPackDown.svg" alt="" width={12} height={12} unoptimized className={expanded ? "rotate-180" : ""} />
@@ -58,7 +58,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
                           {item.children.map((child) => {
                             const childActive = pathname === child.href;
                             return (
-                              <Link key={child.href} href={child.href} onClick={onNavigate} className={`ml-7 flex h-8 items-center rounded-lg px-3 text-[12px] ${childActive ? "bg-white font-medium text-active shadow-[0_1px_1.5px_rgba(0,0,0,0.05)]" : "text-muted"}`}>
+                              <Link key={child.href} href={child.href} onClick={onNavigate} className={`flex h-8 items-center rounded-lg pl-12 pr-3 text-[12px] ${childActive ? "bg-white font-medium text-active shadow-[0_1px_1.5px_rgba(0,0,0,0.05)]" : "text-muted"}`}>
                                 {child.label}
                               </Link>
                             );

@@ -128,6 +128,7 @@ export const navigation: NavGroup[] = [
 
 export function titleForPath(pathname: string) {
   if (pathname.startsWith("/organisations/") && pathname !== "/organisations/archive") return "Back";
+  if (pathname === "/organisations" || pathname === "/organisations/archive") return "Organisations";
   if (pathname.startsWith("/employees/")) return "Back";
   if (pathname.startsWith("/earnings/records/")) return "Back";
   if (pathname.startsWith("/earnings/sources/")) return "Back";
