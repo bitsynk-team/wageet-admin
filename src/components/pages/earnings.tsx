@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { downloadCsv, naira, paginate } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { useAdmin } from "@/lib/store";
@@ -536,7 +536,7 @@ function recordProfile(batch: EarningsBatch, org: Organisation) {
 export function EarningsSourcesPage() {
   const store = useAdmin();
   const toast = useToast();
-  const [tab, setTab] = useState("all");
+  const [tab, setTab] = useState(useSearchParams().get("tab") === "attention" ? "attention" : "all");
   const [health, setHealth] = useState("All health states");
   const [method, setMethod] = useState("All methods");
   const [query, setQuery] = useState("");

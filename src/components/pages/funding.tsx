@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { downloadCsv, naira, paginate } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { useAdmin } from "@/lib/store";
@@ -210,7 +210,8 @@ function NotifyDialog({ org, onClose, onSend }: { org: Organisation; onClose: ()
 export function BalancesPage() {
   const store = useAdmin();
   const toast = useToast();
-  const [tab, setTab] = useState("all");
+  const requested = useSearchParams().get("tab");
+  const [tab, setTab] = useState(requested === "low" || requested === "unfunded" ? requested : "all");
   const [method, setMethod] = useState("All funding methods");
   const [pending, setPending] = useState("Any pending top-up");
   const [query, setQuery] = useState("");
@@ -453,10 +454,12 @@ export function CreditDetail() {
 export function AccountsPage() {
   const store = useAdmin();
   const toast = useToast();
-  const [tab, setTab] = useState("permanent");
+  const search = useSearchParams();
+  const requested = search.get("tab");
+  const [tab, setTab] = useState(requested === "unmatched" || requested === "onetime" ? requested : "permanent");
   const [status, setStatus] = useState("All statuses");
   const [bank, setBank] = useState("All banks");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(search.get("q") ?? "");
   const [page, setPage] = useState(1);
   const [exportOpen, setExportOpen] = useState(false);
   const orgById = useMemo(() => new Map(store.organisations.map((org) => [org.id, org])), [store.organisations]);

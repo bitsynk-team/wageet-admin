@@ -451,12 +451,12 @@ export function OrganisationDetailPage() {
 function attentionRows(org: Organisation) {
   if (org.id === "WG-ORG-001") {
     return [
-      { icon: "/icons/imgIconsPackTransactions.svg", tone: "bg-error-bg", title: "Payouts delayed", detail: "2 withdrawals · Acme Foods Ltd", age: "24 min", href: "/reconciliation" },
-      { icon: "/icons/imgIcon2.svg", tone: "bg-warning-bg", title: "Funding not matched", detail: "1 transfer · ₦500,000", age: "16 min", href: "/funding/transactions" },
+      { icon: "/icons/imgIconsPackTransactions.svg", tone: "bg-error-bg", title: "Payouts delayed", detail: "2 withdrawals · Acme Foods Ltd", age: "24 min", href: `/transactions/reconciliation?q=${encodeURIComponent(org.name)}` },
+      { icon: "/icons/imgIcon2.svg", tone: "bg-warning-bg", title: "Funding not matched", detail: "1 transfer · ₦500,000", age: "16 min", href: `/funding/accounts?tab=unmatched&q=${encodeURIComponent(org.name)}` },
     ];
   }
   if (org.attentionTone === "ok" || org.attention === "No issues") return [];
-  const href = org.attention.includes("Sync") ? "/earnings/sources" : org.attention.includes("Low") || org.attention.includes("balance") ? "/funding/balances" : org.attention.includes("Bank") ? "/employees" : "/reconciliation";
+  const href = org.attention.includes("Sync") ? "/earnings/sources?tab=attention" : org.attention.includes("Low") || org.attention.includes("balance") ? "/funding/balances?tab=low" : org.attention.includes("Bank") ? "/employees?attention=bank" : `/transactions/reconciliation?q=${encodeURIComponent(org.name)}`;
   return [{ icon: "/icons/imgIcon3.svg", tone: org.attentionTone === "danger" ? "bg-error-bg" : "bg-warning-bg", title: org.attention, detail: org.name, age: "Current", href }];
 }
 
