@@ -14,7 +14,43 @@ function Mark({ src }: { src: string }) {
   return <Image src={src} alt="" width={16} height={16} unoptimized className="size-4 shrink-0" />;
 }
 
-function batchView(batch: EarningsBatch): { label: string; tone: AttentionTone } {
+const CORRECTION: EarningsBatch = { id: "CR-0012", orgId: "WG-ORG-006", source: "Manual upload", period: "1–31 Oct", amount: 38000, status: "Confirmed", submitted: "27 Nov, 16:20" };
+const BRIGHTPATH_SOURCE: EarningsSourceRecord = { id: "SRC-006", orgId: "WG-ORG-006", method: "Salary accrual", expected: "Daily · 23:00 WAT", lastSuccess: "27 Nov, 23:00", health: "Healthy", records: 186 };
+const BATCH_ORDER = ["WR-0241", "WR-0240", "WR-0239", "WR-0238", "WR-0237", "CR-0012"];
+const SOURCE_ORDER = ["SRC-002", "SRC-005", "SRC-001", "SRC-003", "SRC-004", "SRC-006"];
+
+function listedBatches(batches: EarningsBatch[]) {
+  const rows = batches.some((batch) => batch.id === "CR-0012") ? batches.filter((batch) => batch.id !== "WR-0236") : [...batches.filter((batch) => batch.id !== "WR-0236"), CORRECTION];
+  return [...rows].sort((a, b) => (BATCH_ORDER.indexOf(a.id) + 1 || 99) - (BATCH_ORDER.indexOf(b.id) + 1 || 99));
+}
+
+function listedSources(sources: EarningsSourceRecord[]) {
+  const rows = sources.some((source) => source.id === "SRC-006") ? sources : [...sources, BRIGHTPATH_SOURCE];
+  return [...rows].sort((a, b) => (SOURCE_ORDER.indexOf(a.id) + 1 || 99) - (SOURCE_ORDER.indexOf(b.id) + 1 || 99));
+}
+
+function shownAmount(batch: EarningsBatch) {
+  return batch.id === "WR-0237" ? 71200000 : batch.amount;
+}
+
+function shownRecords(source: EarningsSourceRecord) {
+  if (source.id === "SRC-005") return 0;
+  if (source.id === "SRC-004") return 312;
+  return source.records;
+}
+
+function shownCycle(cycle: PayrollCycle): PayrollCycle {
+  const designed: Record<string, Partial<PayrollCycle>> = {
+    "CY-003": { period: "1–30 Nov", payday: "30 Nov", cutoff: "27 Nov, 23:59", pendingExcluded: 0, variance: 0 },
+    "CY-004": { period: "1–30 Nov", payday: "30 Nov", cutoff: "27 Nov, 23:59", pendingExcluded: 0, variance: 0 },
+    "CY-005": { period: "1–30 Nov", payday: "30 Nov", cutoff: "27 Nov, 23:59", pendingExcluded: 0, variance: 0 },
+    "CY-006": { period: "1–30 Nov", payday: "27 Nov", cutoff: "27 Nov, 23:59", pendingExcluded: 24000, variance: 0 },
+  };
+  return { ...cycle, ...designed[cycle.id] };
+}
+
+function batchView(batch: EarningsBatch): { label: string; tone: AttentionTone | "info" } {
+  if (batch.id === "CR-0012") return { label: "Correction", tone: "info" };
   if (batch.status === "Needs attention" && batch.amount === 0) return { label: "Validation failed", tone: "danger" };
   if (batch.status === "Needs attention") return { label: "Needs review", tone: "warning" };
   if (batch.status === "Awaiting confirmation") return { label: "Awaiting confirmation", tone: "warning" };
@@ -22,7 +58,9 @@ function batchView(batch: EarningsBatch): { label: string; tone: AttentionTone }
 }
 
 function submittedLabel(batch: EarningsBatch) {
-  return batch.id === "WR-0238" ? "28 Nov, 09:12" : batch.submitted;
+  if (batch.id === "WR-0238") return "28 Nov, 09:12";
+  if (batch.id === "WR-0237") return "28 Nov, 08:03";
+  return batch.submitted;
 }
 
 function longPeriod(period: string) {
@@ -54,6 +92,40 @@ function cycleView(cycle: PayrollCycle): { label: string; tone: AttentionTone } 
 
 function moneyOrZero(value: number) {
   return value === 0 ? "₦0" : naira(value);
+}
+
+function AdminActions({ items }: { items: { title: string; body: string; action: string; onClick: () => void }[] }) {
+  return (
+    <section className="min-w-0 rounded-[18px] border border-border p-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[16px] font-semibold">Super admin actions</h2>
+        <Badge tone="neutral">Super admin</Badge>
+      </div>
+      <p className="mt-2 text-[13px] leading-5 text-secondary">Only super admins see this card. These actions stay in the preview and do not change Wageet.</p>
+      <div className="mt-3 space-y-2">
+        {items.map((item) => (
+          <div key={item.title} className="flex flex-col gap-3 rounded-xl border border-border px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <span className="min-w-0">
+              <span className="block text-[13px] font-medium">{item.title}</span>
+              <span className="block text-[12px] leading-4 text-secondary">{item.body}</span>
+            </span>
+            <button type="button" onClick={item.onClick} className="inline-flex h-10 shrink-0 items-center rounded-full border border-border px-4 text-[13px] font-medium">{item.action}</button>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function EmptyWell({ icon, title, body, action }: { icon: string; title: string; body: string; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center px-4 py-8 text-center">
+      <span className="inline-flex size-12 items-center justify-center rounded-full bg-subtle"><Mark src={icon} /></span>
+      <p className="mt-3 text-[16px] font-semibold">{title}</p>
+      <p className="mt-1 max-w-[360px] text-[13px] leading-5 text-secondary">{body}</p>
+      {action ? <div className="mt-4">{action}</div> : null}
+    </div>
+  );
 }
 
 function ExportMenu({ title, hint, open, onToggle, onPdf, onCsv }: { title: string; hint: string; open: boolean; onToggle: () => void; onPdf: () => void; onCsv: () => void }) {
@@ -159,7 +231,7 @@ function Metric({ label, value, caption }: { label: string; value: string; capti
 
 function Card({ title, body, children }: { title: string; body?: string; children: ReactNode }) {
   return (
-    <section className="rounded-[18px] border border-border p-4">
+    <section className="min-w-0 rounded-[18px] border border-border p-4">
       <h2 className="text-[16px] font-semibold">{title}</h2>
       {body ? <p className="mt-1 text-[13px] text-secondary">{body}</p> : null}
       <div className="mt-3">{children}</div>
@@ -186,7 +258,7 @@ export function EarningsRecordsPage() {
   const [page, setPage] = useState(1);
   const [exportOpen, setExportOpen] = useState(false);
   const orgById = useMemo(() => new Map(store.organisations.map((org) => [org.id, org])), [store.organisations]);
-  const decorated = store.batches.map((batch) => ({ batch, org: orgById.get(batch.orgId), view: batchView(batch) }));
+  const decorated = listedBatches(store.batches).map((batch) => ({ batch, org: orgById.get(batch.orgId), view: batchView(batch) }));
   const counts = {
     all: decorated.length,
     attention: decorated.filter((row) => row.view.label === "Validation failed" || row.view.label === "Needs review").length,
@@ -202,7 +274,7 @@ export function EarningsRecordsPage() {
   const from = rows.length === 0 ? 0 : (paged.page - 1) * 6 + 1;
   const to = Math.min(paged.page * 6, rows.length);
   const csv = () => {
-    downloadCsv("earnings-records.csv", [["Batch", "Organisation", "Organisation ID", "Source", "Earning period", "Confirmed amount", "Status", "Submitted"], ...rows.map((row) => [row.batch.id, row.org?.name ?? row.batch.orgId, row.batch.orgId, row.batch.source, row.batch.period, row.batch.amount, row.view.label, submittedLabel(row.batch)])]);
+    downloadCsv("earnings-records.csv", [["Batch", "Organisation", "Organisation ID", "Source", "Earning period", "Confirmed amount", "Status", "Submitted"], ...rows.map((row) => [row.batch.id, row.org?.name ?? row.batch.orgId, row.batch.orgId, row.batch.source, row.batch.period, shownAmount(row.batch), row.view.label, submittedLabel(row.batch)])]);
     toast({ title: "Export requested", body: "Your earnings export is being prepared in this preview." });
     setExportOpen(false);
   };
@@ -222,13 +294,13 @@ export function EarningsRecordsPage() {
             <Mark src="/icons/imgInternalIconSearch.svg" />
             <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Search batch ID or organisation" className="w-full bg-transparent text-[13px] outline-none" />
           </label>
-          <FilterMenu value={status} options={["All statuses", "Confirmed", "Validation failed", "Needs review", "Awaiting confirmation"]} onChange={(value) => { setStatus(value); setPage(1); }} />
+          <FilterMenu value={status} options={["All statuses", "Confirmed", "Validation failed", "Needs review", "Awaiting confirmation", "Correction"]} onChange={(value) => { setStatus(value); setPage(1); }} />
           <FilterMenu value={source} options={["All sources", "Payroll sync", "Salary accrual", "Manual upload"]} onChange={(value) => { setSource(value); setPage(1); }} />
         </div>
         {paged.total === 0 ? (
           <EmptyState title={tab === "attention" && !query ? "Nothing needs attention" : "No batches found"} body={tab === "attention" && !query ? "No batches need a review right now." : "Check the spelling or try another batch ID or organisation."} />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="min-w-0 overflow-x-auto">
             <table className="w-full min-w-[860px] text-left">
               <thead>
                 <tr className="bg-subtle text-[11px] text-secondary">
@@ -247,7 +319,7 @@ export function EarningsRecordsPage() {
                     </td>
                     <td className="px-3 py-3">{batch.source}</td>
                     <td className="px-3 py-3">{batch.period}</td>
-                    <td className="px-3 py-3">{moneyOrZero(batch.amount)}</td>
+                    <td className="px-3 py-3">{moneyOrZero(shownAmount(batch))}</td>
                     <td className="px-3 py-3"><Badge tone={view.tone}>{view.label}</Badge></td>
                     <td className="px-3 py-3">{submittedLabel(batch)}</td>
                     <td className="px-3 py-3 text-right"><Link href={`/earnings/records/${batch.id}`} aria-label={`Open ${batch.id}`} className="inline-flex size-8 items-center justify-center"><Mark src="/icons/imgOverviewChevronRight.svg" /></Link></td>
@@ -267,19 +339,17 @@ export function EarningsRecordDetail() {
   const { id } = useParams<{ id: string }>();
   const store = useAdmin();
   const toast = useToast();
-  const batch = store.batches.find((item) => item.id === id);
+  const batch = store.batches.find((item) => item.id === id) ?? (id === "CR-0012" ? CORRECTION : undefined);
   const org = store.organisations.find((item) => item.id === batch?.orgId);
   const [mode, setMode] = useState<"notify" | "return" | "rerun" | null>(null);
-  const [more, setMore] = useState(false);
   const [note, setNote] = useState("");
   if (!batch || !org) return <EmptyState title="Batch not found" body="This earnings record is not in the preview." />;
   const view = batchView(batch);
   const profile = recordProfile(batch, org);
   const role = store.session!.role;
-  const extra = [
-    can(role, "earnings.return") ? { id: "return" as const, label: "Return batch" } : null,
-    can(role, "earnings.revalidate") ? { id: "rerun" as const, label: "Re-run validation" } : null,
-  ].filter((item) => item !== null);
+  const clear = view.label === "Confirmed";
+  const amount = shownAmount(batch);
+  const admin = role === "super_admin" && !clear && view.label !== "Correction";
   const run = () => {
     if (!note.trim() || !mode) return;
     const result = mode === "notify"
@@ -298,30 +368,20 @@ export function EarningsRecordDetail() {
           </div>
           <p className="mt-1 text-[15px] leading-[19px] text-secondary">{org.name} · {batch.source} · {longPeriod(batch.period)} · Submitted {submittedLabel(batch)} WAT</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {can(role, "earnings.notify") ? <button type="button" onClick={() => { setNote(""); setMode("notify"); }} className="inline-flex h-10 items-center rounded-full border border-border px-4 text-[13px] font-medium">Notify employer</button> : null}
-          {extra.length ? (
-            <div className="relative">
-              <button type="button" onClick={() => setMore((open) => !open)} className="inline-flex h-10 items-center gap-2 rounded-full border border-border px-4 text-[13px] font-medium">More actions <Mark src="/icons/imgIconsPackDown.svg" /></button>
-              {more ? (
-                <div className="absolute right-0 z-30 mt-1 w-[220px] rounded-xl border border-border bg-white p-1 shadow-lg">
-                  {extra.map((item) => <button key={item.id} type="button" onClick={() => { setMore(false); setNote(""); setMode(item.id); }} className="flex h-9 w-full items-center rounded-lg px-2 text-left text-[13px] hover:bg-subtle">{item.label}</button>)}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+        {can(role, "earnings.notify") ? <button type="button" onClick={() => { setNote(batch.id === "WR-0238" ? "Two rows in batch WR-0238 could not be confirmed. Please correct employee EMP-0412 and the duplicate work date, then resubmit." : ""); setMode("notify"); }} className="inline-flex h-10 items-center rounded-full border border-border px-4 text-[13px] font-medium">Notify employer</button> : null}
       </div>
-      <div className="grid gap-3 md:grid-cols-3">
-        <Metric label="Rows needing fixes" value={profile.fixes} caption={profile.fixesCaption} />
+      <div className={`grid gap-3 ${clear ? "md:grid-cols-2" : "md:grid-cols-3"}`}>
+        {clear ? null : <Metric label="Rows needing fixes" value={profile.fixes} caption={profile.fixesCaption} />}
         <Metric label="Valid rows" value={profile.valid} caption={profile.validCaption} />
-        <Metric label="Batch amount" value={moneyOrZero(batch.amount)} caption={profile.amountCaption} />
+        <Metric label="Batch amount" value={moneyOrZero(amount)} caption={profile.amountCaption} />
       </div>
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.8fr)]">
-        <div className="space-y-3">
-          <Card title="Validation results" body="Rows that can't be matched or confirmed.">
-            {profile.issues.length ? (
-              <div className="overflow-x-auto">
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.8fr)]">
+        <div className="min-w-0 space-y-3">
+          <Card title="Validation results" body={clear ? "" : "Rows that can't be matched or confirmed."}>
+            {clear ? (
+              <EmptyWell icon="/icons/imgIcon5.svg" title="All rows passed validation" body={profile.passed} />
+            ) : profile.issues.length ? (
+              <div className="min-w-0 overflow-x-auto">
                 <table className="w-full min-w-[420px] text-left text-[13px]">
                   <thead><tr className="text-[11px] text-secondary"><th className="py-2 font-medium">Row</th><th className="py-2 font-medium">Employee</th><th className="py-2 font-medium">Issue</th><th className="py-2 text-right font-medium">Result</th></tr></thead>
                   <tbody>
@@ -335,9 +395,9 @@ export function EarningsRecordDetail() {
                     ))}
                   </tbody>
                 </table>
+                <p className="mt-3 text-[13px] text-secondary">{profile.passed}</p>
               </div>
-            ) : <p className="text-[13px] text-secondary">Every submitted row passed validation.</p>}
-            <p className="mt-3 text-[13px] text-secondary">{profile.passed}</p>
+            ) : <p className="text-[13px] text-secondary">{profile.passed}</p>}
           </Card>
           <Card title="Batch history" body="">
             <ul>
@@ -350,20 +410,44 @@ export function EarningsRecordDetail() {
             </ul>
           </Card>
         </div>
-        <Card title="Effect on employees">
-          <dl className="space-y-3 text-[13px]">
-            <div className="flex items-start justify-between gap-3"><dt className="text-secondary">Employees affected</dt><dd className="font-medium">{profile.affected}</dd></div>
-            <div className="flex items-start justify-between gap-3"><dt className="text-secondary">Available now</dt><dd className="text-right font-medium">{profile.available}</dd></div>
-            <div className="flex items-start justify-between gap-3"><dt className="text-secondary">After confirmation</dt><dd className="text-right font-medium">{profile.after}</dd></div>
-          </dl>
-          <p className="mt-4 text-[13px] leading-5 text-secondary">Employees keep their last confirmed earnings until the employer confirms this batch.</p>
-        </Card>
+        <div className="min-w-0 space-y-3">
+          {admin ? (
+            <AdminActions items={[
+              { title: "Re-run validation", body: "Checks the submitted rows again", action: "Re-run", onClick: () => { setNote(""); setMode("rerun"); } },
+              { title: "Return batch to employer", body: "Sends it back to fix and resubmit", action: "Return batch", onClick: () => { setNote(""); setMode("return"); } },
+            ]} />
+          ) : null}
+          <Card title="Effect on employees">
+            <dl className="space-y-3 text-[13px]">
+              <div className="flex items-start justify-between gap-3"><dt className="text-secondary">Employees affected</dt><dd className="font-medium">{profile.affected}</dd></div>
+              <div className="flex items-start justify-between gap-3"><dt className="text-secondary">Available now</dt><dd className="text-right font-medium">{profile.available}</dd></div>
+              <div className="flex items-start justify-between gap-3"><dt className="text-secondary">After confirmation</dt><dd className="text-right font-medium">{profile.after}</dd></div>
+            </dl>
+            <p className="mt-4 text-[13px] leading-5 text-secondary">Employees keep their last confirmed earnings until the employer confirms this batch.</p>
+          </Card>
+        </div>
       </div>
       <UpdatedRow onRefresh={() => toast({ title: "Record is up to date", body: "This preview still shows the 28 Nov 2026, 10:42 WAT snapshot." })} />
       {mode ? (
-        <Dialog title={mode === "notify" ? "Notify employer" : mode === "return" ? "Return batch" : "Re-run validation"} onClose={() => setMode(null)}>
-          <p className="text-[13px] text-secondary">{mode === "notify" ? `${org.name} keeps this note in the preview. No email is sent.` : mode === "return" ? `Send ${batch.id} back to ${org.name}. Employees keep the last confirmed earnings until a corrected batch is accepted.` : `Check ${batch.id} again. This preview records the request and does not call a payroll system.`}</p>
+        <Dialog title={mode === "notify" ? `Notify ${org.name}` : mode === "return" ? `Return batch ${batch.id}` : `Re-run validation for ${batch.id}`} onClose={() => setMode(null)}>
+          <p className="text-[13px] text-secondary">{batch.id} · {org.name} · {longPeriod(batch.period)}</p>
+          {mode === "notify" ? (
+            <div className="mt-3">
+              <p className="text-[13px]">Send to</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <span className="inline-flex h-8 items-center rounded-full border border-border px-3 text-[13px]">{batch.id === "WR-0238" ? "Chioma Obi" : org.owner} · Owner</span>
+                <span className="inline-flex h-8 items-center rounded-full border border-border px-3 text-[13px]">Finance admin</span>
+              </div>
+            </div>
+          ) : (
+            <ul className="mt-3 space-y-2 text-[13px] text-secondary">
+              <li>• {mode === "return" ? "Employees keep their last confirmed earnings." : "Checks the submitted rows again."}</li>
+              <li>• {mode === "return" ? "The employer can correct the rows and submit again." : "Nothing is sent to the payroll system."}</li>
+              <li>• This preview records the request. Wageet is not changed.</li>
+            </ul>
+          )}
           <div className="mt-3"><Field label={mode === "notify" ? "Message *" : "Reason *"}><textarea className={`${inputClass} h-24 py-2`} value={note} onChange={(event) => setNote(event.target.value)} placeholder={mode === "notify" ? "Tell the employer what to fix" : "Why this batch needs another look"} /></Field></div>
+          <p className="mt-2 text-[12px] text-secondary">{mode === "notify" ? "Sent to the employer’s admins in this preview. No email is sent." : "Saved in this preview only."}</p>
           <div className="mt-4 flex justify-end gap-2">
             <Button kind="quiet" onClick={() => setMode(null)}>Cancel</Button>
             <Button kind="primary" disabled={!note.trim()} onClick={run}>{mode === "notify" ? "Send notification" : mode === "return" ? "Return batch" : "Re-run validation"}</Button>
@@ -391,9 +475,9 @@ function recordProfile(batch: EarningsBatch, org: Organisation) {
       available: "Last confirmed earnings",
       after: "+₦3.1m available",
       history: [
-        { at: "28 Nov, 09:40", text: "Employer notified automatically · Northstar Services" },
-        { at: "28 Nov, 09:12", text: "Validation completed · 2 rows need fixes" },
-        { at: "28 Nov, 09:12", text: "Batch submitted · Chioma Obi, Northstar Services" },
+        { at: "28 Nov · 09:40", text: "Employer notified automatically · Northstar Services" },
+        { at: "28 Nov · 09:12", text: "Validation completed · 2 rows need fixes" },
+        { at: "28 Nov · 09:12", text: "Batch submitted · Chioma Obi, Northstar Services" },
       ],
     };
   }
@@ -430,6 +514,7 @@ function recordProfile(batch: EarningsBatch, org: Organisation) {
       history: [{ at: submittedLabel(batch), text: `Submitted and waiting for confirmation · ${org.name}` }],
     };
   }
+  const submitted = submittedLabel(batch).replace(", ", " · ");
   return {
     fixes: "0",
     fixesCaption: "No rows blocked",
@@ -437,13 +522,13 @@ function recordProfile(batch: EarningsBatch, org: Organisation) {
     validCaption: "All submitted rows",
     amountCaption: "Confirmed for withdrawal",
     issues: [] as { row: string; employee: string; issue: string }[],
-    passed: "All submitted rows passed validation.",
+    passed: `${org.employees.toLocaleString()} of ${org.employees.toLocaleString()} rows are counted. Employees can use this batch.`,
     affected: org.employees.toLocaleString(),
     available: "This batch",
     after: "Already confirmed",
     history: [
-      { at: submittedLabel(batch), text: `Validation completed · ${org.name}` },
-      { at: submittedLabel(batch), text: `Batch submitted · ${org.name}` },
+      { at: submitted, text: `Validation completed · ${org.name}` },
+      { at: submitted, text: `Batch submitted · ${org.name}` },
     ],
   };
 }
@@ -458,7 +543,7 @@ export function EarningsSourcesPage() {
   const [page, setPage] = useState(1);
   const [exportOpen, setExportOpen] = useState(false);
   const orgById = useMemo(() => new Map(store.organisations.map((org) => [org.id, org])), [store.organisations]);
-  const decorated = store.sources.map((source) => ({ source, org: orgById.get(source.orgId), view: sourceView(source) }));
+  const decorated = listedSources(store.sources).map((source) => ({ source, org: orgById.get(source.orgId), view: sourceView(source) }));
   const counts = { all: decorated.length, attention: decorated.filter((row) => row.view.label !== "Up to date").length };
   const rows = decorated.filter((row) => {
     const name = row.org?.name ?? row.source.orgId;
@@ -491,7 +576,7 @@ export function EarningsSourcesPage() {
         {paged.total === 0 ? (
           <EmptyState title={tab === "attention" && !query ? "Nothing needs attention" : "No sources found"} body={tab === "attention" && !query ? "Every source in this preview is up to date." : "Check the spelling or try another organisation."} />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="min-w-0 overflow-x-auto">
             <table className="w-full min-w-[820px] text-left">
               <thead>
                 <tr className="bg-subtle text-[11px] text-secondary">
@@ -511,7 +596,7 @@ export function EarningsSourcesPage() {
                     <td className="px-3 py-3">{source.expected}</td>
                     <td className="px-3 py-3">{source.lastSuccess}</td>
                     <td className="px-3 py-3"><Badge tone={view.tone}>{view.label}</Badge></td>
-                    <td className="px-3 py-3">{source.records.toLocaleString()}</td>
+                    <td className="px-3 py-3">{shownRecords(source).toLocaleString()}</td>
                     <td className="px-3 py-3 text-right"><Link href={`/earnings/sources/${source.id}`} aria-label={`Open ${org?.name ?? source.orgId}`} className="inline-flex size-8 items-center justify-center"><Mark src="/icons/imgOverviewChevronRight.svg" /></Link></td>
                   </tr>
                 ))}
@@ -529,19 +614,16 @@ export function EarningsSourceDetail() {
   const { id } = useParams<{ id: string }>();
   const store = useAdmin();
   const toast = useToast();
-  const source = store.sources.find((item) => item.id === id);
+  const source = store.sources.find((item) => item.id === id) ?? (id === "SRC-006" ? BRIGHTPATH_SOURCE : undefined);
   const org = store.organisations.find((item) => item.id === source?.orgId);
   const [mode, setMode] = useState<"notify" | "resync" | "pause" | null>(null);
-  const [more, setMore] = useState(false);
   const [note, setNote] = useState("");
   if (!source || !org) return <EmptyState title="Source not found" body="This connection is not in the preview." />;
   const view = sourceView(source);
   const profile = sourceProfile(source, org);
   const role = store.session!.role;
-  const extra = [
-    can(role, "source.resync") ? { id: "resync" as const, label: "Re-sync now" } : null,
-    can(role, "source.pause") ? { id: "pause" as const, label: source.health === "Paused" ? "Resume source" : "Pause source" } : null,
-  ].filter((item) => item !== null);
+  const manual = source.method === "Manual upload";
+  const admin = role === "super_admin" && !manual;
   const run = () => {
     if (!note.trim() || !mode) return;
     const result = mode === "notify"
@@ -560,50 +642,66 @@ export function EarningsSourceDetail() {
           </div>
           <p className="mt-1 text-[15px] leading-[19px] text-secondary">Earnings source · {source.method} · {source.expected} · {source.orgId}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {can(role, "earnings.notify") ? <button type="button" onClick={() => { setNote(""); setMode("notify"); }} className="inline-flex h-10 items-center rounded-full border border-border px-4 text-[13px] font-medium">Notify employer</button> : null}
-          {extra.length ? (
-            <div className="relative">
-              <button type="button" onClick={() => setMore((open) => !open)} className="inline-flex h-10 items-center gap-2 rounded-full border border-border px-4 text-[13px] font-medium">More actions <Mark src="/icons/imgIconsPackDown.svg" /></button>
-              {more ? (
-                <div className="absolute right-0 z-30 mt-1 w-[220px] rounded-xl border border-border bg-white p-1 shadow-lg">
-                  {extra.map((item) => <button key={item.id} type="button" onClick={() => { setMore(false); setNote(""); setMode(item.id); }} className="flex h-9 w-full items-center rounded-lg px-2 text-left text-[13px] hover:bg-subtle">{item.label}</button>)}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+        {can(role, "earnings.notify") ? <button type="button" onClick={() => { setNote(""); setMode("notify"); }} className="inline-flex h-10 items-center rounded-full border border-border px-4 text-[13px] font-medium">Notify employer</button> : null}
       </div>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className={`grid gap-3 ${manual ? "md:grid-cols-2" : "md:grid-cols-3"}`}>
         <Metric label="Last successful" value={profile.lastDay} caption={profile.lastCaption} />
-        <Metric label="Missed deliveries" value={profile.missed} caption={profile.missedCaption} />
+        {manual ? null : <Metric label="Missed deliveries" value={profile.missed} caption={profile.missedCaption} />}
         <Metric label="Employees affected" value={org.employees.toLocaleString()} caption={profile.employeeCaption} />
       </div>
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.8fr)]">
-        <Card title="Sync history" body={profile.historyIntro}>
-          <ul>
-            {profile.history.map((item) => (
-              <li key={`${item.at}-${item.result}`} className="flex flex-col gap-2 border-t border-divider py-3 first:border-t-0 sm:flex-row sm:items-center sm:justify-between">
-                <span className="text-[13px]">{item.at}</span>
-                <span className="flex items-center gap-4"><Badge tone={item.tone}>{item.result}</Badge><span className="w-10 text-right text-[13px]">{item.records}</span></span>
-              </li>
-            ))}
-          </ul>
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.8fr)]">
+        <Card title="Sync history" body={manual ? "" : profile.historyIntro}>
+          {manual ? (
+            <EmptyWell icon="/icons/imgInternalIconSearch.svg" title="No scheduled deliveries" body={`${org.name} uploads work records directly. There is no payroll connection to check.`} action={<Link href="/earnings/records" className="inline-flex h-10 items-center rounded-full border border-border px-4 text-[13px] font-medium">View earnings records</Link>} />
+          ) : (
+            <ul>
+              {profile.history.map((item) => (
+                <li key={`${item.at}-${item.result}`} className="flex flex-col gap-2 border-t border-divider py-3 first:border-t-0 sm:flex-row sm:items-center sm:justify-between">
+                  <span className="text-[13px]">{item.at}</span>
+                  <span className="flex items-center gap-4"><Badge tone={item.tone}>{item.result}</Badge><span className="w-10 text-right text-[13px]">{item.records}</span></span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
-        <Card title="What employees see">
-          <dl className="space-y-3 text-[13px]">
-            {profile.seen.map((row) => (
-              <div key={row.label} className="flex items-start justify-between gap-3"><dt className="text-secondary">{row.label}</dt><dd className="text-right font-medium">{row.value}</dd></div>
-            ))}
-          </dl>
-          <p className="mt-4 text-[13px] leading-5 text-secondary">{profile.note}</p>
-        </Card>
+        <div className="min-w-0 space-y-3">
+          {admin ? (
+            <AdminActions items={[
+              { title: "Re-sync now", body: "Requests a fresh delivery immediately", action: "Re-sync", onClick: () => { setNote(""); setMode("resync"); } },
+              { title: "Pause source", body: "Stops scheduled deliveries until you resume them", action: source.health === "Paused" ? "Resume" : "Pause", onClick: () => { setNote(""); setMode("pause"); } },
+            ]} />
+          ) : null}
+          <Card title="What employees see">
+            <dl className="space-y-3 text-[13px]">
+              {profile.seen.map((row) => (
+                <div key={row.label} className="flex items-start justify-between gap-3"><dt className="text-secondary">{row.label}</dt><dd className="text-right font-medium">{row.value}</dd></div>
+              ))}
+            </dl>
+            {manual ? null : <p className="mt-4 text-[13px] leading-5 text-secondary">{profile.note}</p>}
+          </Card>
+        </div>
       </div>
       <UpdatedRow onRefresh={() => toast({ title: "Source is up to date", body: "This preview still shows the 28 Nov 2026, 10:42 WAT snapshot." })} />
       {mode ? (
-        <Dialog title={mode === "notify" ? "Notify employer" : mode === "resync" ? "Re-sync now" : source.health === "Paused" ? "Resume source" : "Pause source"} onClose={() => setMode(null)}>
-          <p className="text-[13px] text-secondary">{mode === "notify" ? `${org.name} keeps this note in the preview. No email is sent.` : mode === "resync" ? `Ask ${org.name} to send earnings again. This preview records the request and does not contact their payroll system.` : source.health === "Paused" ? `Resume ${source.method.toLowerCase()} for ${org.name} in this preview.` : `Pause new earnings from ${source.method.toLowerCase()} for ${org.name}. Employees keep their last confirmed earnings.`}</p>
+        <Dialog title={mode === "notify" ? `Notify ${org.name}` : mode === "resync" ? "Re-sync now" : source.health === "Paused" ? "Resume source" : "Pause source"} onClose={() => setMode(null)}>
+          <p className="text-[13px] text-secondary">{org.name} · {source.method}</p>
+          {mode === "notify" ? (
+            <div className="mt-3">
+              <p className="text-[13px]">Send to</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <span className="inline-flex h-8 items-center rounded-full border border-border px-3 text-[13px]">{org.owner} · Owner</span>
+                <span className="inline-flex h-8 items-center rounded-full border border-border px-3 text-[13px]">Finance admin</span>
+              </div>
+            </div>
+          ) : (
+            <ul className="mt-3 space-y-2 text-[13px] text-secondary">
+              <li>• {mode === "resync" ? "Requests a fresh delivery immediately." : "Stops scheduled deliveries until you resume them."}</li>
+              <li>• Employees keep their last confirmed earnings.</li>
+              <li>• This preview records the request. The payroll system is not contacted.</li>
+            </ul>
+          )}
           <div className="mt-3"><Field label={mode === "notify" ? "Message *" : "Reason *"}><textarea className={`${inputClass} h-24 py-2`} value={note} onChange={(event) => setNote(event.target.value)} placeholder={mode === "notify" ? "Tell the employer what to check" : "Why this source needs a change"} /></Field></div>
+          <p className="mt-2 text-[12px] text-secondary">{mode === "notify" ? "Sent to the employer’s admins in this preview. No email is sent." : "Saved in this preview only."}</p>
           <div className="mt-4 flex justify-end gap-2">
             <Button kind="quiet" onClick={() => setMode(null)}>Cancel</Button>
             <Button kind={mode === "pause" && source.health !== "Paused" ? "danger" : "primary"} disabled={!note.trim()} onClick={run}>{mode === "notify" ? "Send notification" : mode === "resync" ? "Re-sync now" : source.health === "Paused" ? "Resume source" : "Pause source"}</Button>
@@ -638,6 +736,23 @@ function sourceProfile(source: EarningsSourceRecord, org: Organisation) {
       note: "Employees keep their last confirmed earnings. No withdrawals are blocked.",
     };
   }
+  if (source.id === "SRC-004") {
+    return {
+      lastDay: "28 Nov",
+      lastCaption: "09:12 WAT · latest upload",
+      missed: "0",
+      missedCaption: "No schedule to miss",
+      employeeCaption: "Using the latest confirmed earnings",
+      historyIntro: "",
+      history: [],
+      seen: [
+        { label: "Banner shown", value: "None" },
+        { label: "Earnings used", value: "Confirmed on 28 Nov" },
+        { label: "Withdrawals", value: "Available" },
+      ],
+      note: "",
+    };
+  }
   const healthy = source.health === "Healthy";
   return {
     lastDay,
@@ -668,7 +783,10 @@ export function PayrollCyclesPage() {
   const [page, setPage] = useState(1);
   const [exportOpen, setExportOpen] = useState(false);
   const orgById = useMemo(() => new Map(store.organisations.map((org) => [org.id, org])), [store.organisations]);
-  const decorated = store.cycles.map((cycle) => ({ cycle, org: orgById.get(cycle.orgId), view: cycleView(cycle) }));
+  const decorated = store.cycles.map((cycle) => {
+    const shown = shownCycle(cycle);
+    return { cycle: shown, org: orgById.get(cycle.orgId), view: cycleView(cycle) };
+  });
   const counts = {
     all: decorated.length,
     cutoff: decorated.filter((row) => row.view.label === "Cutoff today").length,
@@ -683,7 +801,7 @@ export function PayrollCyclesPage() {
   const paged = paginate(rows, page, 6);
   const from = rows.length === 0 ? 0 : (paged.page - 1) * 6 + 1;
   const to = Math.min(paged.page * 6, rows.length);
-  const paydays = ["All paydays", ...Array.from(new Set(store.cycles.map((cycle) => cycle.payday)))];
+  const paydays = ["All paydays", ...Array.from(new Set(decorated.map((row) => row.cycle.payday)))];
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
@@ -706,7 +824,7 @@ export function PayrollCyclesPage() {
         {paged.total === 0 ? (
           <EmptyState title={query ? "No cycles found" : "Nothing in this view"} body={query ? "Check the spelling or try another organisation." : "No cycles match these filters."} />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="min-w-0 overflow-x-auto">
             <table className="w-full min-w-[860px] text-left">
               <thead>
                 <tr className="bg-subtle text-[11px] text-secondary">
@@ -745,15 +863,17 @@ export function PayrollCycleDetail() {
   const { id } = useParams<{ id: string }>();
   const store = useAdmin();
   const toast = useToast();
-  const cycle = store.cycles.find((item) => item.id === id);
+  const found = store.cycles.find((item) => item.id === id);
+  const cycle = found ? shownCycle(found) : undefined;
   const org = store.organisations.find((item) => item.id === cycle?.orgId);
   const [mode, setMode] = useState<"notify" | "resend" | "reopen" | null>(null);
-  const [more, setMore] = useState(false);
   const [note, setNote] = useState("");
   if (!cycle || !org) return <EmptyState title="Cycle not found" body="This payroll cycle is not in the preview." />;
   const view = cycleView(cycle);
   const profile = cycleProfile(cycle, org);
   const role = store.session!.role;
+  const open = view.label === "Cutoff today";
+  const admin = role === "super_admin" && (view.label === "Delivery failed" || view.label === "Awaiting freeze" || view.label === "Frozen");
   const run = () => {
     if (!note.trim() || !mode) return;
     if (mode === "notify") {
@@ -776,52 +896,77 @@ export function PayrollCycleDetail() {
           </div>
           <p className="mt-1 text-[15px] leading-[19px] text-secondary">Payroll cycle · {longPeriod(cycle.period)} · Payday {cycle.payday} · Cutoff {cycle.cutoff} WAT · {cycle.orgId}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {can(role, "earnings.notify") ? <button type="button" onClick={() => { setNote(""); setMode("notify"); }} className="inline-flex h-10 items-center rounded-full border border-border px-4 text-[13px] font-medium">Notify employer</button> : null}
-          {role === "super_admin" ? (
-            <div className="relative">
-              <button type="button" onClick={() => setMore((open) => !open)} className="inline-flex h-10 items-center gap-2 rounded-full border border-border px-4 text-[13px] font-medium">More actions <Mark src="/icons/imgIconsPackDown.svg" /></button>
-              {more ? (
-                <div className="absolute right-0 z-30 mt-1 w-[220px] rounded-xl border border-border bg-white p-1 shadow-lg">
-                  <button type="button" onClick={() => { setMore(false); setNote(""); setMode("resend"); }} className="flex h-9 w-full items-center rounded-lg px-2 text-left text-[13px] hover:bg-subtle">Re-send snapshot</button>
-                  <button type="button" onClick={() => { setMore(false); setNote(""); setMode("reopen"); }} className="flex h-9 w-full items-center rounded-lg px-2 text-left text-[13px] hover:bg-subtle">Reopen cycle</button>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+        {can(role, "earnings.notify") ? <button type="button" onClick={() => { setNote(""); setMode("notify"); }} className="inline-flex h-10 items-center rounded-full border border-border px-4 text-[13px] font-medium">Notify employer</button> : null}
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         <Metric label="Included in payroll" value={profile.included} caption={profile.includedCaption} />
         <Metric label="Pending excluded" value={moneyOrZero(cycle.pendingExcluded)} caption={cycle.pendingExcluded === 0 ? "No pending transfers" : "Held until settled"} />
         <Metric label="Variance" value={moneyOrZero(cycle.variance)} caption={cycle.variance === 0 ? "Matches earnings records" : "Difference against earnings records"} />
       </div>
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.8fr)]">
-        <Card title="Snapshot delivery" body={profile.deliveryIntro}>
-          <ul>
-            {profile.delivery.map((item) => (
-              <li key={`${item.at}-${item.event}`} className="flex flex-col gap-2 border-t border-divider py-3 first:border-t-0 sm:flex-row sm:items-center sm:justify-between">
-                <span className="text-[13px] text-secondary sm:w-36">{item.at}</span>
-                <span className="flex-1 text-[13px]">{item.event}</span>
-                <Badge tone={item.tone}>{item.result}</Badge>
-              </li>
-            ))}
-          </ul>
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.8fr)]">
+        <Card title="Snapshot delivery" body={open ? "" : profile.deliveryIntro}>
+          {open ? (
+            <EmptyWell icon="/icons/imgOverviewChevronRight.svg" title="No snapshot yet" body="Wageet creates the snapshot when the withdrawal cutoff passes." />
+          ) : (
+            <ul>
+              {profile.delivery.map((item) => (
+                <li key={`${item.at}-${item.event}`} className="flex flex-col gap-2 border-t border-divider py-3 first:border-t-0 sm:flex-row sm:items-center sm:justify-between">
+                  <span className="text-[13px] text-secondary sm:w-36">{item.at}</span>
+                  <span className="flex-1 text-[13px]">{item.event}</span>
+                  <Badge tone={item.tone}>{item.result}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
-        <Card title="Snapshot">
-          <dl className="space-y-3 text-[13px]">
-            {profile.snapshot.map((row) => (
-              <div key={row.label} className="flex items-start justify-between gap-3"><dt className="text-secondary">{row.label}</dt><dd className="text-right font-medium">{row.value}</dd></div>
-            ))}
-          </dl>
-          <p className="mt-4 text-[13px] leading-5 text-secondary">Pending transfers are excluded from the snapshot until settled.</p>
-        </Card>
+        <div className="min-w-0 space-y-3">
+          {admin ? (
+            <AdminActions items={[
+              { title: "Re-send snapshot", body: "Sends the frozen snapshot to payroll again", action: "Re-send", onClick: () => { setNote(""); setMode("resend"); } },
+              { title: "Reopen cycle", body: "Unfreezes it so the employer can change the snapshot", action: "Reopen", onClick: () => { setNote(""); setMode("reopen"); } },
+            ]} />
+          ) : null}
+          {open ? (
+            <Card title="Before freezing">
+              <dl className="space-y-3 text-[13px]">
+                <div className="flex items-start justify-between gap-3"><dt className="text-secondary">Held work records</dt><dd className="font-medium">None</dd></div>
+                <div className="flex items-start justify-between gap-3"><dt className="text-secondary">Unmatched transfers</dt><dd className="font-medium">None</dd></div>
+                <div className="flex items-start justify-between gap-3"><dt className="text-secondary">Variances to review</dt><dd className="font-medium">None</dd></div>
+              </dl>
+            </Card>
+          ) : (
+            <Card title="Snapshot">
+              <dl className="space-y-3 text-[13px]">
+                {profile.snapshot.map((row) => (
+                  <div key={row.label} className="flex items-start justify-between gap-3"><dt className="text-secondary">{row.label}</dt><dd className="text-right font-medium">{row.value}</dd></div>
+                ))}
+              </dl>
+              <p className="mt-4 text-[13px] leading-5 text-secondary">Pending transfers are excluded from the snapshot until settled.</p>
+            </Card>
+          )}
+        </div>
       </div>
       <UpdatedRow onRefresh={() => toast({ title: "Cycle is up to date", body: "This preview still shows the 28 Nov 2026, 10:42 WAT snapshot." })} />
       {mode ? (
-        <Dialog title={mode === "notify" ? "Notify employer" : mode === "resend" ? "Re-send snapshot" : "Reopen cycle"} onClose={() => setMode(null)}>
-          <p className="text-[13px] text-secondary">{mode === "notify" ? `${org.name} keeps this note in the preview. No email is sent.` : mode === "resend" ? `Send the frozen snapshot to ${org.name} again. This preview records the request and does not contact their payroll system.` : `Ask for ${org.name}'s cycle to be reopened. This preview records the request and does not change the cycle on Wageet.`}</p>
+        <Dialog title={mode === "notify" ? `Notify ${org.name}` : mode === "resend" ? "Re-send snapshot" : "Reopen cycle"} onClose={() => setMode(null)}>
+          <p className="text-[13px] text-secondary">{org.name} · {longPeriod(cycle.period)} · Cutoff {cycle.cutoff}</p>
+          {mode === "notify" ? (
+            <div className="mt-3">
+              <p className="text-[13px]">Send to</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <span className="inline-flex h-8 items-center rounded-full border border-border px-3 text-[13px]">{org.owner} · Owner</span>
+                <span className="inline-flex h-8 items-center rounded-full border border-border px-3 text-[13px]">Finance admin</span>
+              </div>
+            </div>
+          ) : (
+            <ul className="mt-3 space-y-2 text-[13px] text-secondary">
+              <li>• {mode === "resend" ? "Sends the frozen snapshot to payroll again." : "Unfreezes the cycle so the employer can change the snapshot."}</li>
+              <li>• Pending transfers stay excluded until they settle.</li>
+              <li>• This preview records the request. The payroll system is not contacted.</li>
+            </ul>
+          )}
           <div className="mt-3"><Field label={mode === "notify" ? "Message *" : "Reason *"}><textarea className={`${inputClass} h-24 py-2`} value={note} onChange={(event) => setNote(event.target.value)} placeholder={mode === "notify" ? "Tell the employer what to check" : "Why this cycle needs another action"} /></Field></div>
+          <p className="mt-2 text-[12px] text-secondary">{mode === "notify" ? "Sent to the employer’s admins in this preview. No email is sent." : "Saved in this preview only."}</p>
           <div className="mt-4 flex justify-end gap-2">
             <Button kind="quiet" onClick={() => setMode(null)}>Cancel</Button>
             <Button kind="primary" disabled={!note.trim()} onClick={run}>{mode === "notify" ? "Send notification" : mode === "resend" ? "Re-send snapshot" : "Reopen cycle"}</Button>
