@@ -15,7 +15,7 @@ function Mark({ src, size = 16 }: { src: string; size?: number }) {
 }
 
 type Payout = { id: string; requested: string; amount: string; outcome: "Paid" | "Failed" | "Processing"; href?: string };
-type Activity = { when: string; text: string };
+type Activity = { title: string; detail: string; when: string };
 type WorkplaceView = {
   name: string;
   email: string;
@@ -75,9 +75,9 @@ const AMINA_ACME: WorkplaceView = {
   ],
   note: "Withdrawals run automatically when all checks pass. No employer approval is required.",
   activity: [
-    { when: "28 Nov · 09:20", text: "Earnings synced by Acme" },
-    { when: "27 Nov · 14:12", text: "₦10,000 reached employee" },
-    { when: "25 Nov · 10:08", text: "Bank verified" },
+    { title: "Earnings updated", detail: "Payroll sync · Acme Foods Ltd", when: "28 Nov 2026 · 09:20 WAT" },
+    { title: "Withdrawal delivered", detail: "Amina Yusuf · Acme Foods Ltd", when: "27 Nov 2026 · 14:12 WAT" },
+    { title: "Bank verified", detail: "Verification service · Acme Foods Ltd", when: "25 Nov 2026 · 10:08 WAT" },
   ],
   support: "1 open request · Acme Foods Ltd · Withdrawal not received",
   supportHref: "/support",
@@ -119,9 +119,9 @@ const AMINA_BLUE: WorkplaceView = {
   ],
   note: "Withdrawals run automatically when all checks pass. No employer approval is required.",
   activity: [
-    { when: "28 Nov · 09:20", text: "Salary accrued by Blue Oak" },
-    { when: "27 Nov · 14:12", text: "Workplace linked" },
-    { when: "25 Nov · 10:08", text: "Bank verification failed" },
+    { title: "Bank verification failed", detail: "Verification service · Blue Oak Studios", when: "28 Nov 2026 · 09:14 WAT" },
+    { title: "Earnings accrued", detail: "Salary accrual · Blue Oak Studios", when: "28 Nov 2026 · 00:00 WAT" },
+    { title: "Workplace linked", detail: "Amina Yusuf · Blue Oak Studios", when: "2 Nov 2026 · 11:25 WAT" },
   ],
   support: "1 open request · Acme Foods Ltd · Withdrawal not received",
   supportHref: "/support",
@@ -160,7 +160,7 @@ function workplacesFor(employee: Employee, org?: Organisation): WorkplaceView[] 
       ["Workplace access", employee.workplaceAccess],
     ],
     note: "Withdrawals run automatically when all checks pass. No employer approval is required.",
-    activity: [{ when: "28 Nov · 10:42", text: employee.attention }],
+    activity: [{ title: employee.attention, detail: `${employee.name} · ${org?.name ?? "Workplace"}`, when: "28 Nov 2026 · 10:42 WAT" }],
     support: "Open requests are listed in Support.",
     supportHref: "/support",
     payouts: [],
@@ -267,6 +267,19 @@ export function EmployeesPage() {
   );
 }
 
+function AccessMenuItem({ icon, label, hint, restricted, onClick }: { icon: string; label: string; hint: string; restricted: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex w-full items-center gap-2 rounded-lg p-3 text-left hover:bg-subtle">
+      <Mark src={icon} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[14px] font-medium leading-[1.4]">{label}</span>
+        <span className="block text-[12px] leading-[1.4]">{hint}</span>
+      </span>
+      <span className={`inline-flex h-[23px] shrink-0 items-center rounded-xl px-2 text-[11px] font-medium leading-[14px] ${restricted ? "bg-error-bg text-error" : "bg-success-bg text-success"}`}>{restricted ? "Restricted" : "Active"}</span>
+    </button>
+  );
+}
+
 function AccessPill({ label, restricted, quiet }: { label: string; restricted?: boolean; quiet?: boolean }) {
   const tone = restricted ? "bg-error-bg text-error" : quiet ? "bg-subtle text-ink" : "bg-selected text-ink";
   return <span className={`inline-flex h-[23px] items-center rounded-xl px-2 text-[11px] font-medium ${tone}`}>{label}</span>;
@@ -282,7 +295,8 @@ export function EmployeeDetailPage() {
   const [tab, setTab] = useState("overview");
   const [place, setPlace] = useState(0);
   const [menu, setMenu] = useState(false);
-  const [dialog, setDialog] = useState<"workplace" | "account" | "restore" | null>(null);
+  const [dialog, setDialog] = useState<{ scope: "account" | "workplace"; mode: "restrict" | "restore" } | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [reason, setReason] = useState("");
   const [payout, setPayout] = useState<Payout | null>(null);
   const [issue, setIssue] = useState(false);
@@ -290,9 +304,20 @@ export function EmployeeDetailPage() {
   const view = views[Math.min(place, Math.max(views.length - 1, 0))];
   const seedPayouts = store.withdrawals.filter((item) => item.employeeId === id).map((item) => ({ id: item.id, requested: item.requested, amount: naira(item.amount), outcome: item.status === "Paid" ? "Paid" as const : item.status === "Failed" ? "Failed" as const : "Processing" as const, href: `/transactions/${item.id}` }));
   const payouts = view && view.payouts.length ? view.payouts : seedPayouts;
+  useEffect(() => {
+    function close(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenu(false);
+    }
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
   if (!employee || !view) return <EmptyState title="Employee not found" body="This account is not in the preview directory." />;
   const places = views.length;
   const headerEmail = employee.id === "WG-10428" ? "amina@acmefoods.example" : employee.email;
+  const workplaceRestricted = employee.workplaceAccess === "Restricted";
+  const accountRestricted = employee.accountAccess === "Restricted";
+  const showWorkplace = workplaceRestricted ? can(role, "employee.restore") : can(role, "employee.restrict");
+  const showAccount = accountRestricted ? can(role, "employee.restore") : can(role, "employee.restrict");
 
   function run(scope: "account" | "workplace", mode: "restrict" | "restore") {
     if (!employee || (mode === "restrict" && !reason.trim())) return;
@@ -311,14 +336,29 @@ export function EmployeeDetailPage() {
             <p className="text-[13px] text-secondary">{employee.id} · {headerEmail} · {places === 1 ? "1 workplace" : `${places} workplaces`}</p>
           </div>
         </div>
-        {can(role, "employee.restrict") || can(role, "employee.restore") ? (
-          <div className="relative">
-            <button type="button" onClick={() => setMenu((open) => !open)} className="inline-flex h-10 items-center rounded-full border border-border bg-inset px-4 text-[13px] font-medium">Manage access</button>
+        {showWorkplace || showAccount ? (
+          <div ref={menuRef} className="relative">
+            <button type="button" aria-expanded={menu} onClick={() => setMenu((open) => !open)} className="inline-flex h-9 items-center rounded-full border border-border bg-inset px-4 text-[13px] font-medium">Manage access</button>
             {menu ? (
-              <div className="absolute right-0 z-30 mt-1 w-[240px] rounded-xl border border-border bg-white p-1 shadow-lg">
-                {can(role, "employee.restrict") ? <button type="button" onClick={() => { setMenu(false); setDialog("workplace"); }} className="flex h-10 w-full items-center rounded-lg px-3 text-left text-[13px] hover:bg-subtle">Restrict {view.name.split(" ")[0]} access</button> : null}
-                {can(role, "employee.restrict") ? <button type="button" onClick={() => { setMenu(false); setDialog("account"); }} className="flex h-10 w-full items-center rounded-lg px-3 text-left text-[13px] text-error hover:bg-subtle">Restrict platform account</button> : null}
-                {can(role, "employee.restore") ? <button type="button" onClick={() => { setMenu(false); setDialog("restore"); }} className="flex h-10 w-full items-center rounded-lg px-3 text-left text-[13px] hover:bg-subtle">Restore access</button> : null}
+              <div className="absolute left-0 z-30 mt-1 flex w-[min(306px,calc(100vw-2rem))] flex-col gap-0.5 rounded-xl border border-border bg-white p-2 shadow-[0_8px_24px_rgba(0,0,0,0.12)] lg:left-auto lg:right-0">
+                {showWorkplace ? (
+                  <AccessMenuItem
+                    icon="/icons/imgIconsPackOrganisations.svg"
+                    label={workplaceRestricted ? "Restore workplace" : "Restrict workplace"}
+                    hint={`${view.name} only`}
+                    restricted={workplaceRestricted}
+                    onClick={() => { setMenu(false); setDialog({ scope: "workplace", mode: workplaceRestricted ? "restore" : "restrict" }); }}
+                  />
+                ) : null}
+                {showAccount ? (
+                  <AccessMenuItem
+                    icon="/icons/imgInternalIconShield.svg"
+                    label={accountRestricted ? "Restore platform account" : "Restrict platform account"}
+                    hint="All linked workplaces"
+                    restricted={accountRestricted}
+                    onClick={() => { setMenu(false); setDialog({ scope: "account", mode: accountRestricted ? "restore" : "restrict" }); }}
+                  />
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -344,24 +384,19 @@ export function EmployeeDetailPage() {
       </div>
       {tab === "overview" ? <Overview view={view} onActivity={() => setTab("activity")} onIssue={() => setIssue(true)} /> : null}
       {tab === "withdrawals" ? <Withdrawals employee={employee} view={view} payouts={payouts} onInspect={setPayout} /> : null}
-      {tab === "activity" ? (
-        <section className="rounded-2xl border border-border p-5">
-          <h2 className="text-[19px] font-semibold">Activity</h2>
-          <div className="mt-3">{view.activity.map((item) => <DetailRow key={item.when + item.text} label={item.when} value={item.text} />)}</div>
-        </section>
-      ) : null}
+      {tab === "activity" ? <ActivityHistory items={view.activity} /> : null}
       {dialog ? (
         <AccessDialog
-          title={dialog === "restore" ? "Restore access" : dialog === "account" ? "Restrict platform account" : `Restrict ${view.name.split(" ")[0]} access`}
-          who={`${employee.name} · ${dialog === "account" ? "Wageet account" : view.name}`}
-          points={dialog === "restore" ? ["Clears the restriction recorded in this preview.", "The live Wageet account is not changed."] : dialog === "account" ? ["Blocks sign-in and new withdrawals across Wageet.", "Workplace records stay on file.", "Existing payouts continue and history is kept."] : [`Blocks access and new withdrawals for ${view.name.split(" ")[0]} only.`, "Other workplaces and the Wageet account remain available.", "Existing payouts continue and history is kept."]}
-          requireReason={dialog !== "restore"}
+          title={dialog.mode === "restore" ? (dialog.scope === "account" ? "Restore platform account" : "Restore workplace") : dialog.scope === "account" ? "Restrict platform account" : `Restrict ${view.name.split(" ")[0]} access`}
+          who={`${employee.name} · ${dialog.scope === "account" ? "Wageet account" : view.name}`}
+          points={dialog.mode === "restore" ? ["Clears the restriction recorded in this preview.", "The live Wageet account is not changed."] : dialog.scope === "account" ? ["Blocks sign-in and new withdrawals across Wageet.", "Workplace records stay on file.", "Existing payouts continue and history is kept."] : [`Blocks access and new withdrawals for ${view.name.split(" ")[0]} only.`, "Other workplaces and the Wageet account remain available.", "Existing payouts continue and history is kept."]}
+          requireReason={dialog.mode !== "restore"}
           reason={reason}
           setReason={setReason}
-          confirm={dialog === "restore" ? "Restore access" : dialog === "account" ? "Restrict account" : "Restrict workplace"}
-          danger={dialog !== "restore"}
+          confirm={dialog.mode === "restore" ? (dialog.scope === "account" ? "Restore platform account" : "Restore workplace") : dialog.scope === "account" ? "Restrict account" : "Restrict workplace"}
+          danger={dialog.mode !== "restore"}
           onClose={() => setDialog(null)}
-          onConfirm={() => run(dialog === "workplace" ? "workplace" : "account", dialog === "restore" ? "restore" : "restrict")}
+          onConfirm={() => run(dialog.scope, dialog.mode)}
         />
       ) : null}
       {payout ? (
@@ -409,7 +444,7 @@ function Overview({ view, onActivity, onIssue }: { view: WorkplaceView; onActivi
         </section>
         <section className="rounded-2xl border border-border p-5">
           <h2 className="flex items-center gap-3 text-[19px] font-semibold"><Mark src="/icons/imgInternalIconAudit.svg" size={18} />Recent activity</h2>
-          <div className="mt-2">{view.activity.map((item) => <DetailRow key={item.when + item.text} label={item.when} value={item.text} />)}</div>
+          <div className="mt-2">{view.activity.map((item) => <DetailRow key={item.when + item.title} label={item.title} value={item.when} />)}</div>
           <button type="button" onClick={onActivity} className="mt-3 inline-flex h-9 items-center rounded-full border border-border px-4 text-[14px] font-medium">View activity</button>
           <div className="my-4 h-px bg-border" />
           <p className="text-[15px] font-semibold">Support</p>
@@ -457,6 +492,25 @@ function Withdrawals({ employee, view, payouts, onInspect }: { employee: Employe
 
 function Metric({ label, amount, hint }: { label: string; amount: string; hint: string }) {
   return <div className="rounded-xl bg-subtle p-4"><p className="text-[13px] text-secondary">{label}</p><p className="mt-1 text-[28px] font-semibold leading-none">{amount}</p><p className="mt-1 text-[11px] text-secondary">{hint}</p></div>;
+}
+
+function ActivityHistory({ items }: { items: Activity[] }) {
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border border-border p-5 leading-[1.4]">
+      <h2 className="text-[20px] font-semibold">Activity history</h2>
+      <p className="text-[13px]">Account and access changes include the actor, scope and time.</p>
+      {items.map((item) => (
+        <div key={item.when + item.title} className="flex flex-col gap-1 border-b border-border py-4 sm:flex-row sm:items-center sm:gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-medium">{item.title}</p>
+            <p className="mt-1 text-[13px]">{item.detail}</p>
+          </div>
+          <p className="text-[13px]">{item.when}</p>
+        </div>
+      ))}
+      <p className="text-[13px]">Access decisions remain in this history after restrictions are lifted.</p>
+    </section>
+  );
 }
 
 function DetailRow({ label, value }: { label: string; value: string }) {
