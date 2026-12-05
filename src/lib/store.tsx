@@ -322,7 +322,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       setOrganisationStatus: (id, status, note) =>
         act(status === "live" ? "org.restore" : "org.suspend", status === "suspended" ? "Organisation access was suspended in this preview." : "Organisation status was updated in this preview.", (current) => ({
           ...current,
-          organisations: current.organisations.map((org) => org.id === id ? { ...org, status, attention: status === "suspended" ? "Suspended" : org.attention, attentionTone: status === "suspended" ? "danger" : org.attentionTone } : org),
+          organisations: current.organisations.map((org) => org.id === id ? { ...org, status, attention: status === "suspended" ? "Suspended" : org.attention, attentionTone: status === "suspended" ? "danger" : org.attentionTone, suspendReason: status === "suspended" ? note : undefined, suspendActor: status === "suspended" ? session?.name ?? "Shai Hulud" : undefined, suspendedAt: status === "suspended" ? "28 Nov 2026, 10:45 WAT" : undefined } : org),
         }), {
           actor: session?.name ?? "Staff",
           actorRole: "Staff",

@@ -2,13 +2,25 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { downloadCsv } from "@/lib/format";
 import { useAdmin } from "@/lib/store";
 import type { OrgStatus } from "@/lib/types";
 
-const PERIODS = ["22–28 Nov 2026", "15–21 Nov 2026"] as const;
-type Period = (typeof PERIODS)[number];
+type Preset = "today" | "7" | "month" | "last" | "custom";
+type Day = { year: number; month: number; day: number };
+type RangeValue = { preset: Preset; from: Day; to: Day };
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+const CURRENT_WEEK: RangeValue = { preset: "7", from: { year: 2026, month: 10, day: 22 }, to: { year: 2026, month: 10, day: 28 } };
+const RANGE_PRESETS: { id: Preset; label: string; from: Day; to: Day }[] = [
+  { id: "today", label: "Today", from: { year: 2026, month: 10, day: 28 }, to: { year: 2026, month: 10, day: 28 } },
+  { id: "7", label: "Last 7 days", from: CURRENT_WEEK.from, to: CURRENT_WEEK.to },
+  { id: "month", label: "This month", from: { year: 2026, month: 10, day: 1 }, to: { year: 2026, month: 10, day: 30 } },
+  { id: "last", label: "Last month", from: { year: 2026, month: 9, day: 1 }, to: { year: 2026, month: 9, day: 31 } },
+  { id: "custom", label: "Custom range", from: CURRENT_WEEK.from, to: CURRENT_WEEK.to },
+];
 
 const WEEK = [
   { day: "22", failed: 4.8, processing: 2.4, paid: 57.6 },
@@ -49,16 +61,15 @@ function Mark({ src, className = "" }: { src: string; className?: string }) {
 
 export function DashboardPage() {
   const { organisations, settings } = useAdmin();
-  const [period, setPeriod] = useState<Period>("22–28 Nov 2026");
-  const [periodOpen, setPeriodOpen] = useState(false);
+  const [period, setPeriod] = useState<RangeValue>(CURRENT_WEEK);
   const [exportOpen, setExportOpen] = useState(false);
   const [breakdownOpen, setBreakdownOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState<"" | "refresh" | "export">("");
-  const periodRef = useRef<HTMLDivElement>(null);
   const exportRef = useRef<HTMLDivElement>(null);
-  const current = period === "22–28 Nov 2026";
+  const current = sameDay(period.from, CURRENT_WEEK.from) && sameDay(period.to, CURRENT_WEEK.to);
+  const periodLabel = `${rangeSpan(period.from, period.to)} 2026`;
 
   useEffect(() => {
     if (!notice) return;
@@ -68,7 +79,6 @@ export function DashboardPage() {
 
   useEffect(() => {
     function close(event: MouseEvent) {
-      if (periodRef.current && !periodRef.current.contains(event.target as Node)) setPeriodOpen(false);
       if (exportRef.current && !exportRef.current.contains(event.target as Node)) setExportOpen(false);
     }
     document.addEventListener("mousedown", close);
@@ -78,13 +88,13 @@ export function DashboardPage() {
   const results = useMemo(() => {
     const value = query.trim().toLowerCase();
     if (!value) return [];
-    return organisations.filter((item) => item.name.toLowerCase().includes(value)).slice(0, 6);
+    return organisations.filter((item) => `${item.name} ${item.id} ${item.email}`.toLowerCase().includes(value)).slice(0, 6);
   }, [organisations, query]);
 
   function exportCsv() {
-    downloadCsv(`wageet-overview-${period}.csv`, [
+    downloadCsv(`wageet-overview-${periodLabel}.csv`, [
       ["Metric", "Value"],
-      ["Period", period],
+      ["Period", periodLabel],
       ["Employer funding balance", "₦84,600,000"],
       ["Paid to employees", current ? "₦24,800,000" : "₦0"],
       ["Withdrawal attempts", current ? "1,404" : "0"],
@@ -115,21 +125,9 @@ export function DashboardPage() {
           <button type="button" onClick={() => { setFindOpen(true); setQuery(""); }} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-border px-3 text-[13px] font-medium text-ink/70 sm:w-[184px]">
             <Mark src="/icons/imgInternalIconSearch.svg" /> Find organisation
           </button>
-          <div ref={periodRef} className="relative">
-            <button type="button" aria-expanded={periodOpen} onClick={() => { setPeriodOpen((open) => !open); setExportOpen(false); }} className="inline-flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-border px-3 text-[13px] sm:w-[172px]">
-              <span className="inline-flex items-center gap-2"><Mark src="/icons/imgIconsPackEarnings.svg" />{period}</span>
-              <Mark src="/icons/imgIconsPackDown.svg" className="size-3" />
-            </button>
-            {periodOpen ? (
-              <div className="absolute right-0 z-30 mt-1 w-[196px] rounded-xl border border-border bg-white p-1 shadow-lg">
-                {PERIODS.map((item) => (
-                  <button key={item} type="button" onClick={() => { setPeriod(item); setPeriodOpen(false); }} className={`flex h-9 w-full items-center rounded-lg px-2 text-left text-[13px] ${item === period ? "bg-selected font-medium text-active" : "hover:bg-subtle"}`}>{item}</button>
-                ))}
-              </div>
-            ) : null}
-          </div>
+          <RangePicker value={period} onApply={(value) => { setPeriod(value); setExportOpen(false); }} />
           <div ref={exportRef} className="relative">
-            <button type="button" aria-expanded={exportOpen} onClick={() => { setExportOpen((open) => !open); setPeriodOpen(false); }} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-border bg-inset px-4 text-[13px] font-medium sm:w-[92px]">
+            <button type="button" aria-expanded={exportOpen} onClick={() => setExportOpen((open) => !open)} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-border bg-inset px-4 text-[13px] font-medium sm:w-[92px]">
               Export <Mark src="/icons/imgIconsPackDown.svg" className="size-3" />
             </button>
             {exportOpen ? (
@@ -169,8 +167,8 @@ export function DashboardPage() {
         </article>
         <article className="rounded-[18px] border border-border p-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Metric featured icon="" label="Paid to employees" value={current ? "₦24.8m" : "₦0"} caption={current ? "1,284 successful payouts · This week" : "No successful payouts · Previous week"} />
-            <Metric icon="/icons/imgIconsPackTransactions.svg" label="Withdrawal attempts" value={current ? "1,404" : "0"} caption={current ? "76 processing · 44 failed · This week" : "0 processing · 0 failed · Previous week"} />
+            <Metric featured icon="" label="Paid to employees" value={current ? "₦24.8m" : "₦0"} caption={current ? "1,284 successful payouts · This week" : `No successful payouts · ${rangeSpan(period.from, period.to)}`} />
+            <Metric icon="/icons/imgIconsPackTransactions.svg" label="Withdrawal attempts" value={current ? "1,404" : "0"} caption={current ? "76 processing · 44 failed · This week" : `0 processing · 0 failed · ${rangeSpan(period.from, period.to)}`} />
             <Metric icon="/icons/imgIcon.svg" label="Live organisations" value="128" caption="12 onboarding · 4 suspended · Current" />
             <Metric icon="/icons/imgIcon1.svg" label="Registered employees" value="8,426" caption="Unique Wageet accounts · Current" />
           </div>
@@ -231,7 +229,7 @@ export function DashboardPage() {
       <section className="rounded-[18px] border border-border p-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[20px] font-semibold leading-[26px]">Withdrawal outcomes</h2>
-          <p className="text-[12px] text-secondary">{current ? "22–28 Nov" : "15–21 Nov"}</p>
+          <p className="text-[12px] text-secondary">{rangeSpan(period.from, period.to)}</p>
         </div>
         {current ? (
           <>
@@ -346,7 +344,8 @@ export function DashboardPage() {
           <p className="text-[13px] leading-5 text-secondary">Open an employer overview without changing platform totals.</p>
           <label className="mt-3 flex h-12 items-center gap-2 rounded-lg border border-border px-3">
             <Mark src="/icons/imgInternalIconSearch.svg" />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by organisation name" className="w-full bg-transparent text-[13px] outline-none" />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by name, email or ID" className="w-full bg-transparent text-[13px] outline-none focus:outline-none focus-visible:outline-none" />
+            {query ? <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="text-[16px] leading-none text-secondary">×</button> : null}
           </label>
           <p className="mt-4 text-[13px] font-medium text-secondary">{query.trim() ? "Search results" : "Recently viewed"}</p>
           {query.trim() && !results.length ? (
@@ -390,6 +389,149 @@ function Metric({ featured = false, icon, label, value, caption }: { featured?: 
 }
 
 const STATUS_LABEL: Record<OrgStatus, string> = { live: "Live", onboarding: "Onboarding", suspended: "Suspended", archived: "Archived" };
+
+function sameDay(left: Day, right: Day) {
+  return left.year === right.year && left.month === right.month && left.day === right.day;
+}
+
+function dayKey(date: Day) {
+  return date.year * 10000 + date.month * 100 + date.day;
+}
+
+function rangeSpan(from: Day, to: Day) {
+  const start = dayKey(from) <= dayKey(to) ? from : to;
+  const end = dayKey(from) <= dayKey(to) ? to : from;
+  if (start.day === end.day && start.month === end.month) return `${start.day} ${MONTHS[start.month]}`;
+  if (start.month === end.month && start.year === end.year) return `${start.day}–${end.day} ${MONTHS[start.month]}`;
+  return `${start.day} ${MONTHS[start.month]} – ${end.day} ${MONTHS[end.month]}`;
+}
+
+function longDate(date: Day) {
+  return `${date.day} ${MONTHS[date.month]} ${date.year}`;
+}
+
+function novemberWeeks() {
+  const first = new Date(2026, 10, 1);
+  const offset = (first.getDay() + 6) % 7;
+  const start = new Date(2026, 10, 1 - offset);
+  return Array.from({ length: 6 }, (_, week) => Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + week * 7 + index);
+    return { year: date.getFullYear(), month: date.getMonth(), day: date.getDate(), outside: date.getMonth() !== 10 };
+  }));
+}
+
+function RangePicker({ value, onApply }: { value: RangeValue; onApply: (value: RangeValue) => void }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const [awaitingEnd, setAwaitingEnd] = useState(false);
+  const [place, setPlace] = useState({ top: 0, left: 16, width: 560 });
+  const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const weeks = novemberWeeks();
+  useEffect(() => {
+    const close = (input: MouseEvent) => { if (!ref.current?.contains(input.target as Node)) setOpen(false); };
+    const onKey = (input: KeyboardEvent) => { if (input.key === "Escape") setOpen(false); };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  function choose(presetId: Preset) {
+    setAwaitingEnd(false);
+    if (presetId === "custom") {
+      setDraft((current) => ({ ...current, preset: "custom" }));
+      return;
+    }
+    const preset = RANGE_PRESETS.find((item) => item.id === presetId);
+    if (preset) setDraft({ preset: presetId, from: preset.from, to: preset.to });
+  }
+
+  function pick(date: Day) {
+    if (!awaitingEnd) {
+      setAwaitingEnd(true);
+      setDraft({ preset: "custom", from: date, to: date });
+      return;
+    }
+    setAwaitingEnd(false);
+    setDraft((current) => dayKey(date) < dayKey(current.from)
+      ? { preset: "custom", from: date, to: current.from }
+      : { preset: "custom", from: current.from, to: date });
+  }
+
+  const start = Math.min(dayKey(draft.from), dayKey(draft.to));
+  const end = Math.max(dayKey(draft.from), dayKey(draft.to));
+
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => {
+        const rect = ref.current?.getBoundingClientRect();
+        if (rect) {
+          const width = Math.min(560, window.innerWidth - 32);
+          const left = Math.max(16, Math.min(rect.right - width, window.innerWidth - width - 16));
+          setPlace({ top: rect.bottom + 8, left, width });
+        }
+        setDraft(value);
+        setAwaitingEnd(false);
+        setOpen((current) => !current);
+      }} className="inline-flex h-10 w-full items-center gap-2 rounded-lg border border-border bg-white px-3 text-[13px] sm:w-[196px]">
+        <Image src="/icons/imgInternalIconCalendar.svg" alt="" width={16} height={16} unoptimized className="size-4 shrink-0" />
+        <span className="min-w-0 flex-1 truncate text-left">{rangeSpan(value.from, value.to)} 2026</span>
+        <Mark src="/icons/imgIconsPackDown.svg" className="size-3" />
+      </button>
+      {open ? (
+        <div id={id} role="dialog" aria-label="Date range" style={{ top: place.top, left: place.left, width: place.width, maxHeight: `calc(100vh - ${place.top + 16}px)` }} className="fixed z-30 flex flex-col overflow-auto rounded-2xl border border-border bg-white shadow-[0_12px_32px_rgba(0,0,0,0.12)] sm:flex-row sm:overflow-hidden">
+          <div className="flex gap-0.5 overflow-x-auto bg-subtle p-3 sm:w-[170px] sm:flex-col sm:overflow-visible">
+            {RANGE_PRESETS.map((preset) => (
+              <button key={preset.id} type="button" onClick={() => choose(preset.id)} className={`flex h-[38px] shrink-0 items-center rounded-lg px-3 text-left text-[13px] leading-[18px] sm:w-full ${draft.preset === preset.id ? "bg-white font-medium text-ink" : "text-ink"}`}>
+                {preset.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
+            <div className="flex gap-2">
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg border border-border px-3 py-2">
+                <span className="text-[12px] leading-4 text-secondary">From</span>
+                <span className="text-[13px] font-medium leading-[18px]">{longDate(draft.from)}</span>
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg border border-border px-3 py-2">
+                <span className="text-[12px] leading-4 text-secondary">To</span>
+                <span className="text-[13px] font-medium leading-[18px]">{longDate(draft.to)}</span>
+              </div>
+            </div>
+            <p className="text-center text-[13px] font-medium leading-[18px]">November 2026</p>
+            <div className="flex flex-col gap-0.5">
+              <div className="flex justify-between">
+                {WEEKDAYS.map((label) => <span key={label} className="flex h-6 w-10 items-center justify-center text-[12px] leading-4 text-secondary">{label}</span>)}
+              </div>
+              {weeks.map((week) => (
+                <div key={week[0].year * 1000 + week[0].month * 50 + week[0].day} className="flex justify-between">
+                  {week.map((date) => {
+                    const key = dayKey(date);
+                    const edge = key === start || key === end;
+                    const inside = key > start && key < end;
+                    return (
+                      <button key={key} type="button" onClick={() => pick(date)} aria-pressed={edge || inside} aria-label={longDate(date)} className={`flex h-9 w-10 items-center justify-center rounded-lg text-[13px] leading-[18px] ${edge ? "bg-ink font-medium text-white" : inside ? "bg-selected text-ink" : date.outside ? "text-muted" : "text-ink"}`}>
+                        {date.day}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setOpen(false)} className="inline-flex h-10 items-center rounded-full border border-border bg-inset px-4 text-[14px] font-medium">Cancel</button>
+              <button type="button" onClick={() => { onApply(draft); setOpen(false); }} className="inline-flex h-10 items-center rounded-full bg-brand px-4 text-[14px] font-medium text-white">Apply range</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 function Overlay({ title, onClose, wide = false, children }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
   return (
