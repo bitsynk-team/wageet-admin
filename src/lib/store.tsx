@@ -336,7 +336,11 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       restoreOrganisation: (id) =>
         act("org.restore", "Organisation was restored from the archive in this preview.", (current) => ({
           ...current,
-          organisations: current.organisations.map((org) => org.id === id ? { ...org, status: "live", attention: "No issues", attentionTone: "ok", deletedOn: undefined, removalDate: undefined } : org),
+          organisations: current.organisations.map((org) => {
+            if (org.id !== id) return org;
+            const status: Organisation["status"] = org.previousAccess === "Suspended" ? "suspended" : org.previousAccess === "Onboarding" ? "onboarding" : "live";
+            return { ...org, status, attention: status === "suspended" ? "Access blocked" : status === "onboarding" ? "Setup pending" : "No issues", attentionTone: status === "suspended" ? "danger" : status === "onboarding" ? "warning" : "ok", deletedOn: undefined, removalDate: undefined };
+          }),
         }), {
           actor: session?.name ?? "Staff",
           actorRole: "Staff",

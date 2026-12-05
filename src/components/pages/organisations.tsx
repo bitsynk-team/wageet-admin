@@ -311,13 +311,26 @@ export function ArchivePage() {
       </section>
       {notice ? <p className="rounded-xl bg-success-bg px-3 py-2 text-[13px] text-success">{notice}</p> : null}
       {target ? (
-        <Dialog title={`Restore ${target.name}`} onClose={() => setTarget(null)}>
-          <p className="text-[13px] text-secondary">Restoring cancels deletion and returns the organisation to its previous access status in this preview.</p>
-          <div className="mt-4 flex justify-end gap-2">
-            <Button kind="quiet" onClick={() => setTarget(null)}>Cancel</Button>
-            <Button kind="primary" onClick={() => { const result = restoreOrganisation(target.id); setNotice(result.message); setTarget(null); }}>Restore</Button>
+        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/30 p-3 sm:items-center" role="presentation" onMouseDown={() => setTarget(null)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="restore-organisation-title" className="flex max-h-[90vh] w-full max-w-[640px] flex-col gap-4 overflow-auto rounded-2xl border border-border bg-white p-5" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="flex items-center gap-4">
+              <h2 id="restore-organisation-title" className="min-w-0 flex-1 text-[20px] font-semibold leading-[26px]">Restore organisation?</h2>
+              <button type="button" onClick={() => setTarget(null)} className="inline-flex h-10 w-[72px] shrink-0 items-center justify-center rounded-full border border-border bg-white text-[14px] font-medium">Close</button>
+            </div>
+            <p className="text-[13px] leading-[18px]">Cancel the scheduled deletion and return this organisation to All organisations.</p>
+            <div className="flex flex-col gap-3 rounded-xl bg-subtle p-4 text-[13px] leading-[18px]">
+              <p className="font-medium">{target.name}</p>
+              <p className="text-secondary">{daysUntil(target.removalDate)} {daysUntil(target.removalDate) === 1 ? "day" : "days"} left · Scheduled removal {target.removalDate ?? "—"}</p>
+            </div>
+            <p className={`rounded-xl px-4 py-3 text-[13px] leading-[18px] text-secondary ${target.previousAccess === "Suspended" ? "bg-warning-bg" : "bg-success-bg"}`}>
+              {target.previousAccess === "Suspended" ? "This organisation was suspended. Restoring it cancels deletion but keeps new withdrawals suspended." : "Returns to its previous access status. Suspended access remains suspended."}
+            </p>
+            <div className="flex flex-wrap justify-end gap-3">
+              <button type="button" onClick={() => setTarget(null)} className="inline-flex h-10 w-[104px] items-center justify-center rounded-full border border-border bg-inset text-[14px] font-medium">Cancel</button>
+              <Button kind="primary" className="w-[196px]" onClick={() => { const result = restoreOrganisation(target.id); setNotice(result.message); setTarget(null); }}>Restore organisation</Button>
+            </div>
           </div>
-        </Dialog>
+        </div>
       ) : null}
     </div>
   );
