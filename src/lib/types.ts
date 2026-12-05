@@ -88,6 +88,10 @@ export interface Organisation {
   removalDate?: string;
   previousAccess?: string;
   bank?: string;
+  phone?: string;
+  suspendReason?: string;
+  suspendActor?: string;
+  suspendedAt?: string;
 }
 
 export interface Employee {

@@ -96,6 +96,16 @@ button {
   outline-offset: 2px;
 }
 
+input:focus,
+input:focus-visible,
+textarea:focus,
+textarea:focus-visible,
+select:focus,
+select:focus-visible {
+  outline: none;
+  outline-offset: 0;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   height: 8px;
   width: 8px;
